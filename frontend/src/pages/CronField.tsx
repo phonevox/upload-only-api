@@ -39,23 +39,13 @@ export function CronField({ value, onChange, error, extra }: { value: string; on
     <Field label="Horário" error={error} hint={<>No fuso do worker · cron <code>{value}</code>. {extra} {toggle}</>}>
       {(f) => (
         <div className="flex flex-wrap items-center gap-2">
-          <Select id={f.id} aria-describedby={f.describedBy} aria-invalid={f.invalid} value={simple.kind} onChange={(e) => changeFreq(e.target.value as Freq)} className="w-auto">
+          <Select id={f.id} aria-describedby={f.describedBy} aria-invalid={f.invalid} value={simple.kind} onChange={(e) => changeFreq(e.target.value as Freq)} className="!w-auto">
             <option value="daily">todo dia</option>
             <option value="weekly">em dias da semana</option>
             <option value="hourly">a cada N horas</option>
           </Select>
-          {simple.kind === 'hourly' ? (
-            <Select aria-label="Intervalo" value={simple.every} onChange={(e) => set({ ...simple, every: +e.target.value })} className="w-auto">
-              {(EVERY.includes(simple.every) ? EVERY : [...EVERY, simple.every].sort((a, b) => a - b)).map((n) => <option key={n} value={n}>{n === 1 ? 'toda hora' : `a cada ${n} horas`}</option>)}
-            </Select>
-          ) : (
-            <>
-              <span className="text-muted">às</span>
-              <Input type="time" aria-label="Hora" value={simple.time} onChange={(e) => e.target.value && set({ ...simple, time: e.target.value })} className="w-auto font-mono" />
-            </>
-          )}
           {simple.kind === 'weekly' && (
-            <div role="group" aria-label="Dias da semana" className="flex flex-wrap gap-1 basis-full">
+            <div role="group" aria-label="Dias da semana" className="flex flex-wrap gap-1">
               {WEEKDAYS.map((name, d) => {
                 const on = simple.days.includes(d)
                 return (
@@ -64,13 +54,23 @@ export function CronField({ value, onChange, error, extra }: { value: string; on
                     type="button"
                     aria-pressed={on}
                     onClick={() => (on && simple.days.length === 1 ? undefined : set({ ...simple, days: on ? simple.days.filter((x) => x !== d) : [...simple.days, d] }))}
-                    className={cx('px-2.5 py-1 hover:underline', on ? 'bg-accent text-accent-ink' : 'bg-surface text-muted hover:bg-hover hover:text-hover-ink')}
+                    className={cx('h-9 px-2.5 hover:underline', on ? 'bg-accent text-accent-ink' : 'bg-surface text-muted hover:bg-hover hover:text-hover-ink')}
                   >
                     {name}
                   </button>
                 )
               })}
             </div>
+          )}
+          {simple.kind === 'hourly' ? (
+            <Select aria-label="Intervalo" value={simple.every} onChange={(e) => set({ ...simple, every: +e.target.value })} className="!w-auto">
+              {(EVERY.includes(simple.every) ? EVERY : [...EVERY, simple.every].sort((a, b) => a - b)).map((n) => <option key={n} value={n}>{n === 1 ? 'toda hora' : `a cada ${n} horas`}</option>)}
+            </Select>
+          ) : (
+            <>
+              <span className="text-muted">às</span>
+              <Input type="time" aria-label="Hora" value={simple.time} onChange={(e) => e.target.value && set({ ...simple, time: e.target.value })} className="!w-auto font-mono" />
+            </>
           )}
         </div>
       )}
