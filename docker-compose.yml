@@ -68,6 +68,11 @@ services:
     restart: unless-stopped
     environment:
       API_UPSTREAM: http://backend:3000
+      # IPs/CIDRs que podem abrir o painel e a API (espaço ou vírgula). Vazio: aberto para todos.
+      # O /v1/upload fica sempre aberto (as centrais mandam backup de fora).
+      PANEL_ALLOWED_IPS: ${PANEL_ALLOWED_IPS:-}
+      # de quem aceitar o X-Forwarded-For (o proxy na frente; padrão: redes privadas, onde fica o Traefik)
+      TRUSTED_PROXIES: ${TRUSTED_PROXIES:-10.0.0.0/8 172.16.0.0/12 192.168.0.0/16}
     ports:
       - "${PANEL_PORT:-8080}:80"
     depends_on:

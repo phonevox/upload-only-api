@@ -11,3 +11,5 @@ FROM nginx:1.27-alpine
 ENV API_UPSTREAM=http://backend:3000
 COPY nginx.conf.template /etc/nginx/templates/default.conf.template
 COPY --from=build /app/dist /usr/share/nginx/html
+# controle de acesso por IP (PANEL_ALLOWED_IPS); roda antes do nginx subir
+COPY --chmod=755 panel-access.sh /docker-entrypoint.d/30-panel-access.sh
