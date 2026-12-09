@@ -1,6 +1,6 @@
 import { useState, type FormEvent } from 'react'
 import { flushSync } from 'react-dom'
-import { api, ApiError, errorText, type RotatorConfig } from '../api'
+import { api, ApiError, errorText, type RotatorConfig, type RotatorStatus } from '../api'
 import { useResource } from '../useResource'
 import { Alert, Button, Card, Checkbox, ErrorState, Field, Input, PageHeader, PullToRefresh, RefreshButton, Skeleton, useToast } from '../ui/ui'
 import { IconPlus, IconTrash } from '../ui/icons'
@@ -10,14 +10,29 @@ const DRIVE_ID = /^[\w-]{10,}$/
 
 export function ConfigPage() {
   const config = useResource<RotatorConfig>('/v1/rotator/config')
+  const status = useResource<RotatorStatus>('/v1/rotator/status')
+  const workers = status.data?.workers ?? []
+  const realDelete = workers.filter((w) => !w.masterDryRun).length
 
   return (
-    <PullToRefresh onRefresh={() => config.reload()}>
+    <PullToRefresh onRefresh={() => Promise.all([config.reload(), status.reload()])}>
       <PageHeader
         title="Configuração do rotator"
         description="O que você salvar aqui vale para todos os workers, e eles pegam a mudança sozinhos em alguns segundos."
-        actions={<RefreshButton onClick={() => void config.reload()} pending={config.loading} />}
+        actions={<RefreshButton onClick={() => void Promise.all([config.reload(), status.reload()])} pending={config.loading} />}
       />
+      {/* aviso de ambiente primeiro: ele muda o que o resto da página faz */}
+      {workers.length > 0 && realDelete < workers.length && (
+        <div className="mb-8">
+          <Alert tone="warning">
+            {realDelete === 0 ? (
+              <>Seus workers estão com <code className="font-mono">ROTATOR_DRY_RUN</code> ligado no ambiente, e isso impede o rotator de apagar qualquer arquivo: com essa config, ele só simula.</>
+            ) : (
+              <>Alguns workers estão com <code className="font-mono">ROTATOR_DRY_RUN</code> ligado no ambiente e só simulam; os outros apagam de verdade, então o resultado depende de quem pegar a execução.</>
+            )}
+          </Alert>
+        </div>
+      )}
       {config.loading ? <Skeleton rows={5} /> : config.error || !config.data ? (
         <ErrorState error={config.error} onRetry={() => void config.reload()} />
       ) : (
@@ -171,9 +186,6 @@ function ConfigForm({ saved, onSaved }: { saved: RotatorConfig; onSaved: (c: Rot
         </div>
       </Card>
 
-      <Alert tone="accent">
-        Por enquanto, quem decide se o rotator apaga de verdade ou só simula é o <code className="font-mono">ROTATOR_DRY_RUN</code> no ambiente de cada worker.
-      </Alert>
 
       {/* barra de alterações pendentes */}
       {dirty && (
