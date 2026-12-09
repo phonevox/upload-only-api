@@ -77,6 +77,12 @@ Testes: `cd backend && pnpm test` e `cd frontend && pnpm test` (cores e contrast
 
 Só admin e superadmin entram. **Cada login invalida o token anterior do mesmo usuário**, então use contas próprias para o painel e nunca a conta de um script de upload. Só superadmin cria, promove, edita ou remove superadmin.
 
+### Contas de serviço (centrais)
+
+Cada central de cliente pode ter uma conta de serviço própria, criada no painel em `#/centrais`. Ela tem um token `uoe_svc_…` que não expira, não é derrubado por login nenhum e só serve para `POST /v1/upload`, sempre dentro da pasta da conta; não entra no painel nem em outra rota. O token aparece uma vez só, ao criar ou ao gerar um novo (o banco guarda apenas o hash). Na central, rode o `pvx autobackup` e escolha "Usar um token já autenticado".
+
+Revogar bloqueia a central sem apagar a conta, e reativar devolve o mesmo token. As centrais configuradas antes disso, com conta de usuário, continuam funcionando como sempre.
+
 ### Painel: aparência
 
 Cada usuário escolhe o tema em `#/aparencia`: modo (sistema, escuro ou claro), um preset ou as próprias cores pela regra 60-30-10 (fundo, secundária, destaque) e, no avançado, cada cor separada por tema. Fica salvo na conta (tabela `UserPreference`, rotas `PUT`/`DELETE /v1/users/me/appearance`), então vale em qualquer navegador. Quem nunca escolheu usa o preset padrão, lima + violeta.
