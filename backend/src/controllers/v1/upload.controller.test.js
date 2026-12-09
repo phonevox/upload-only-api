@@ -5,7 +5,7 @@ import path from "path";
 import jwt from "jsonwebtoken";
 
 vi.mock("../../prisma/client.js", () => ({
-  prisma: { user: { findUnique: vi.fn() } },
+  prisma: { user: { findUnique: vi.fn() }, serviceAccount: { findUnique: vi.fn(), update: vi.fn() } },
 }));
 
 vi.mock("../../services/v1/upload.service.js", () => ({
@@ -16,6 +16,7 @@ import { prisma } from "../../prisma/client.js";
 import { testUpload } from "../../services/v1/upload.service.js";
 import { buildApp } from "../../../test/helpers/build-app.js";
 import { buildMultipart } from "../../../test/helpers/multipart.js";
+import { generateServiceToken } from "../../services/v1/service-accounts/token.js";
 
 const JWT_SECRET = "test-secret";
 const TEST_USERNAME = "tester";
@@ -23,6 +24,7 @@ const TEST_USERNAME = "tester";
 let app;
 let TEST_TOKEN;
 let tmpUploadDir;
+let SVC, REVOKED;
 
 function authHeader() {
   return { authorization: `Bearer ${TEST_TOKEN}` };
@@ -68,6 +70,17 @@ beforeEach(() => {
     }
     return null;
   });
+
+  SVC = generateServiceToken();
+  REVOKED = generateServiceToken();
+  prisma.serviceAccount.findUnique.mockReset();
+  prisma.serviceAccount.findUnique.mockImplementation(async ({ where }) => {
+    if (where.tokenHash === SVC.hash) return { id: 7, name: "123-456-acme", root_path: "clientes/123-456-acme", revokedAt: null };
+    if (where.tokenHash === REVOKED.hash) return { id: 8, name: "velha", root_path: "clientes/velha", revokedAt: new Date() };
+    return null;
+  });
+  prisma.serviceAccount.update.mockReset();
+  prisma.serviceAccount.update.mockResolvedValue({});
 
   testUpload.mockReset();
   testUpload.mockImplementation(async (stream) => {
@@ -220,5 +233,41 @@ describe("POST /v1/upload", () => {
     expect(resA.statusCode).toBe(200);
     expect(resB.statusCode).toBe(200);
     expect(uploadedFiles()).toEqual([]);
+  });
+});
+
+describe("POST /v1/upload com token de conta de serviço", () => {
+  const file = () =>
+    buildMultipart([
+      { type: "field", name: "path", value: "/configuration" },
+      { type: "file", name: "file", filename: "bkp.tar.gz", value: "x" },
+    ]);
+  const send = (token) => {
+    const p = file();
+    return app.inject({ method: "POST", url: "/v1/upload", headers: { authorization: `Bearer ${token}`, "content-type": p.contentType }, payload: p.body });
+  };
+
+  it("sobe na pasta da conta de serviço e marca o último uso", async () => {
+    const res = await send(SVC.token);
+    expect(res.statusCode).toBe(200);
+    expect(testUpload.mock.calls[0][2]).toBe("clientes/123-456-acme/configuration");
+    await vi.waitFor(() => expect(prisma.serviceAccount.update).toHaveBeenCalled());
+    const arg = prisma.serviceAccount.update.mock.calls[0][0];
+    expect(arg.where).toEqual({ id: 7 });
+    expect(arg.data.lastUsedAt).toBeInstanceOf(Date);
+  });
+
+  it("conta revogada não sobe nada", async () => {
+    const res = await send(REVOKED.token);
+    expect(res.statusCode).toBe(401);
+    expect(testUpload).not.toHaveBeenCalled();
+  });
+
+  it("token de serviço desconhecido e formatos quebrados dão 401", async () => {
+    for (const t of [generateServiceToken().token, "uoe_svc_", "uoe_svc_abc"]) {
+      const res = await send(t);
+      expect(res.statusCode, t).toBe(401);
+    }
+    expect(testUpload).not.toHaveBeenCalled();
   });
 });

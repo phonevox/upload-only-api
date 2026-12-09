@@ -1,6 +1,7 @@
 import { prisma } from '../prisma/client.js'
 import { logging } from '../utils/logging/index.js'
 import { verifyToken } from '../utils/jwt/index.js'
+import { hashServiceToken, isServiceToken, SERVICE_TOKEN_PREFIX } from '../services/v1/service-accounts/token.js'
 
 export async function requireAuth(req, reply) {
     const logger = logging.getLogger(`${req?.logger?.name}.requireAuth`)
@@ -26,6 +27,7 @@ export async function requireAuth(req, reply) {
 
         // Anexa o usuário à requisição
         req.user = {
+            kind: 'user',
             id: user.id,
             username: user.username,
             role: user.role,
@@ -37,6 +39,26 @@ export async function requireAuth(req, reply) {
         logger.warn(`Authentication failed: ${err?.message || err}`)
         return reply.code(401).send({ message: 'Invalid token' })
     }
+}
+
+/**
+ * Upload: aceita token de conta de serviço (uoe_svc_..., uma central) ou o login de pessoa.
+ * Token de serviço nunca passa por requireAuth: em qualquer outra rota ele não é um JWT e é recusado.
+ */
+export async function requireUploader(req, reply) {
+    const authHeader = req.headers['authorization']
+    const bearer = authHeader?.startsWith('Bearer ') ? authHeader.slice(7) : null
+    if (!bearer?.startsWith(SERVICE_TOKEN_PREFIX)) return requireAuth(req, reply)
+
+    const logger = logging.getLogger(`${req?.logger?.name}.requireUploader`)
+    const account = isServiceToken(bearer)
+        ? await prisma.serviceAccount.findUnique({ where: { tokenHash: hashServiceToken(bearer) } })
+        : null
+    if (!account || account.revokedAt) {
+        logger.warn(`Service token rejected (${account ? 'revoked' : 'unknown'})`)
+        return reply.code(401).send({ message: 'Invalid token' })
+    }
+    req.user = { kind: 'service', id: account.id, username: `svc:${account.name}`, role: null, email: null, root_path: account.root_path }
 }
 
 export function requireRole(...allowedRoles) {

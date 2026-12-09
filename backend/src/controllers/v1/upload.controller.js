@@ -83,10 +83,11 @@ export async function uploadFile(req, res) {
     }
 
     req.logger.trace("Username: " + req.user.username);
-    const user = await prisma.user.findUnique({ where: { username: req.user.username } });
-    if (user?.root_path) {
-      req.logger.trace(`User root path: ${user.root_path}`);
-      uploadPath = user.root_path + uploadPath;
+    // root_path já vem da autenticação (pessoa ou conta de serviço)
+    const rootPath = req.user.root_path;
+    if (rootPath) {
+      req.logger.trace(`User root path: ${rootPath}`);
+      uploadPath = rootPath + uploadPath;
     } else {
       req.logger.debug(`User root path not found for '${req.user.username}'`);
     }
@@ -97,6 +98,11 @@ export async function uploadFile(req, res) {
     const result = await testUpload(fs.createReadStream(tmpFilePath), filename, uploadPath);
 
     publishEvent("upload.completed", { username: req.user.username, filename, path: uploadPath, result });
+    if (req.user.kind === 'service') {
+      // "último backup" da central; não atrasa nem derruba o upload
+      prisma.serviceAccount.update({ where: { id: req.user.id }, data: { lastUsedAt: new Date() } })
+        .catch((err) => req.logger.warn(`Falha ao marcar lastUsedAt da conta de serviço ${req.user.id}: ${err?.message || err}`));
+    }
 
     // cleaned up before responding so the temp file is guaranteed gone by the time
     // the client sees a 200 (fastify can finish sending the reply before code after
