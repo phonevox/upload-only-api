@@ -139,7 +139,7 @@ function ConfigForm({ saved, status, onSaved }: { saved: RotatorConfig; status?:
           </div>
 
           <fieldset className="flex flex-col gap-3">
-            <legend className="mb-1 text-sm font-medium">Pastas manuais</legend>
+            <legend className="mb-1 text-sm text-muted">Pastas manuais</legend>
             <p className="-mt-2 text-xs text-muted">Rotacionadas direto pelo ID, além das automáticas. O nome só aparece nos relatórios.</p>
             {err('manualRotate') && <p className="text-xs text-danger">{err('manualRotate')}</p>}
             {d.manualRotate.length === 0 && <p className="text-sm text-muted">Nenhuma pasta manual.</p>}
@@ -171,7 +171,7 @@ function ConfigForm({ saved, status, onSaved }: { saved: RotatorConfig; status?:
 
       {/* barra de alterações pendentes */}
       {dirty && (
-        <div className="sticky bottom-0 z-20 -mx-3 border-t border-line bg-surface/95 px-3 py-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] backdrop-blur sm:mx-0 sm:rounded-xl sm:border">
+        <div className="sticky bottom-0 z-20 -mx-4 bg-nav px-4 py-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] sm:mx-0">
           <div className="flex items-center justify-between gap-3">
             <p className="text-sm text-muted">Alterações não salvas</p>
             <div className="flex gap-2">

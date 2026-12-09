@@ -69,7 +69,7 @@ export function UsersPage() {
           <Empty title="Nenhum usuário" action={<Button variant="primary" onClick={() => setEditing('new')}>Criar usuário</Button>} />
         )
       ) : (
-        <ul className="divide-y divide-line overflow-hidden rounded-2xl border border-line bg-surface">
+        <ul className="[&>li:nth-child(even)]:bg-surface-2 [&>li:nth-child(odd)]:bg-surface">
           {list.map((u) => (
             <UserRow key={u.id} user={u} isMe={u.username === me?.username} locked={!canManage(u)} actions={actionsFor(u)} onEdit={() => setEditing(u)} onLongPress={() => setSheetFor(u)} />
           ))}
@@ -98,16 +98,16 @@ export function UsersPage() {
 function UserRow({ user: u, isMe, locked, actions, onEdit, onLongPress }: { user: User; isMe: boolean; locked: boolean; actions: RowAction[]; onEdit: () => void; onLongPress: () => void }) {
   const press = useLongPress(onLongPress, () => !locked && onEdit())
   return (
-    <li className="flex items-center gap-2 pr-2">
+    <li className="flex items-center gap-2 pr-2 hover:bg-row-hover">
       <button
         type="button"
         {...press}
         disabled={locked}
         aria-description={locked ? 'Só um superadmin pode alterar esta conta.' : undefined}
-        className="flex min-w-0 flex-1 flex-col gap-1 px-4 py-3 text-left select-none [-webkit-touch-callout:none] hover:bg-surface-2 disabled:cursor-default disabled:hover:bg-transparent sm:flex-row sm:items-center sm:gap-4"
+        className="flex min-w-0 flex-1 flex-col gap-1 px-4 py-3 text-left select-none [-webkit-touch-callout:none] disabled:cursor-default sm:flex-row sm:items-center sm:gap-4"
       >
         <span className="flex min-w-0 items-center gap-2 sm:w-56 sm:flex-none">
-          <span className="truncate font-medium" title={u.username}>{u.username}</span>
+          <span className="truncate font-bold" title={u.username}>{u.username}</span>
           {isMe && <Badge>você</Badge>}
         </span>
         <span className="flex min-w-0 flex-1 flex-wrap items-center gap-x-4 gap-y-1 text-sm text-muted">

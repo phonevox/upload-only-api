@@ -5,7 +5,7 @@ import { href } from '../router'
 import { useInterval, useResource } from '../useResource'
 import { Alert, Badge, Button, Card, Checkbox, Dialog, Empty, ErrorState, PageHeader, PullToRefresh, RefreshButton, Skeleton, useToast } from '../ui/ui'
 import { IconPlay } from '../ui/icons'
-import { DryRunBadge, RunRow, sourceLabel, StatusBadge } from './runs'
+import { DryRunBadge, RunsTable, sourceLabel, StatusBadge } from './runs'
 
 const PAGE = 20
 
@@ -42,9 +42,9 @@ export function RotatorPage() {
       {status.loading ? <Skeleton rows={2} /> : status.error ? <ErrorState error={status.error} onRetry={() => void status.reload()} /> : status.data && <StatusPanel s={status.data} />}
 
       <Card title="Histórico" className="mt-5">
-        <div className="-m-4">
+        <div>
           {runs.loading && !runs.data ? (
-            <div className="p-4"><Skeleton /></div>
+            <Skeleton />
           ) : runs.error ? (
             <ErrorState error={runs.error} onRetry={() => void runs.reload()} />
           ) : !runs.data?.data.length ? (
@@ -53,9 +53,9 @@ export function RotatorPage() {
             </Empty>
           ) : (
             <>
-              <ul className="divide-y divide-line">{runs.data.data.map((r) => <RunRow key={r.id} run={r} />)}</ul>
+              <RunsTable runs={runs.data.data} />
               {runs.data.data.length >= limit && (
-                <div className="border-t border-line p-3 text-center">
+                <div className="mt-2 flex justify-end">
                   <Button variant="ghost" pending={runs.loading} onClick={() => setLimit((l) => Math.min(l + PAGE, 100))} disabled={limit >= 100}>
                     {limit >= 100 ? 'Mostrando as 100 mais recentes' : 'Carregar mais'}
                   </Button>
@@ -84,6 +84,7 @@ function StatusPanel({ s }: { s: RotatorStatus }) {
   const online = s.workers.length
   const realDelete = s.workers.filter((w) => !w.masterDryRun)
   const schedules = [...new Set(s.workers.map((w) => w.cronSchedule))]
+  const link = 'text-link hover:bg-hover hover:text-hover-ink hover:underline'
 
   return (
     <div className="flex flex-col gap-3">
@@ -92,55 +93,61 @@ function StatusPanel({ s }: { s: RotatorStatus }) {
           <b>Nenhum worker online.</b> Execuções ficam na fila até um worker subir (APP_MODE=all ou worker).
         </Alert>
       )}
-      <div className="grid gap-3 sm:grid-cols-3">
-        <Stat label="Workers online" value={String(online)}>
-          {online > 0 && <p className="truncate" title={s.workers.map((w) => w.id).join('\n')}>{s.workers.map((w) => w.id).join(', ')}</p>}
-        </Stat>
-        <Stat
-          label="Modo"
-          value={online === 0 ? '—' : realDelete.length === 0 ? 'Simulação' : realDelete.length === online ? 'Exclusão real' : 'Misto'}
-          tone={online === 0 ? undefined : realDelete.length === 0 ? 'warning' : 'danger'}
-        >
-          <p>{realDelete.length === 0 ? 'ROTATOR_DRY_RUN ligado: nada é apagado.' : `${plural(realDelete.length, 'worker apaga', 'workers apagam')} de verdade.`}</p>
-        </Stat>
-        <Stat label="Agendamento" value={online === 0 ? '—' : schedules.length === 1 ? (schedules[0] ?? 'Desligado') : 'Sincronizando…'} mono={!!schedules[0]}>
-          <p><a className="text-accent hover:underline" href={href('/config')}>Alterar na configuração</a></p>
-        </Stat>
-      </div>
-
-      {(s.running || s.queued.length > 0) && (
-        <Card>
-          <div role="status" className="flex flex-col gap-2 text-sm">
+      <div className="overflow-x-auto">
+        <table className="zebra">
+          <tbody>
+            <tr>
+              <td className="w-48 text-muted">workers online</td>
+              <td>
+                <b className={online ? 'text-success' : 'text-danger'}>{online}</b>
+                {online > 0 && <span className="ml-3 text-muted" title={s.workers.map((w) => w.id).join('\n')}>{s.workers.map((w) => w.id).join(', ')}</span>}
+              </td>
+            </tr>
+            <tr>
+              <td className="text-muted">modo</td>
+              <td>
+                {online === 0 ? '—' : realDelete.length === 0 ? <Badge tone="warning">Simulação</Badge> : <b className="text-danger uppercase">{realDelete.length === online ? 'Exclusão real' : 'Misto'}</b>}
+                <span className="ml-3 text-muted">{realDelete.length === 0 ? 'ROTATOR_DRY_RUN ligado: nada é apagado.' : `${plural(realDelete.length, 'worker apaga', 'workers apagam')} de verdade.`}</span>
+              </td>
+            </tr>
+            <tr>
+              <td className="text-muted">agendamento</td>
+              <td>
+                <span className={schedules[0] ? 'font-mono' : ''}>{online === 0 ? '—' : schedules.length === 1 ? (schedules[0] ?? 'desligado') : 'sincronizando…'}</span>{' '}
+                <a className={link} href={href('/config')}>alterar →</a>
+              </td>
+            </tr>
             {s.running && (
-              <a href={href(`/runs/${s.running.id}`)} className="flex flex-wrap items-center gap-2 hover:underline">
-                <StatusBadge status="running" /> <DryRunBadge run={s.running} />
-                <span>{sourceLabel(s.running.source)}, começou {formatRelative(s.running.startedAt)}</span>
-                <span className="text-muted">em {s.running.workerId}</span>
-              </a>
+              <tr>
+                <td className="text-muted">agora</td>
+                <td role="status">
+                  <a href={href(`/runs/${s.running.id}`)} className="inline-flex flex-wrap items-center gap-2 hover:underline">
+                    <span className="bg-accent px-1.5 text-xs font-bold text-accent-ink uppercase">Rodando<span className="animate-pulse">_</span></span>
+                    <DryRunBadge run={s.running} />
+                    <span>{sourceLabel(s.running.source).toLowerCase()}, começou {formatRelative(s.running.startedAt)}</span>
+                    <span className="text-muted">em {s.running.workerId}</span>
+                  </a>
+                </td>
+              </tr>
             )}
             {s.queued.map((q) => (
-              <span key={q.id} className="flex flex-wrap items-center gap-2"><StatusBadge status="queued" /> {sourceLabel(q.source)}, desde {formatRelative(q.queuedAt)}</span>
+              <tr key={q.id}>
+                <td className="text-muted">na fila</td>
+                <td><span className="flex flex-wrap items-center gap-2"><StatusBadge status="queued" /> {sourceLabel(q.source).toLowerCase()}, desde {formatRelative(q.queuedAt)}</span></td>
+              </tr>
             ))}
-          </div>
-        </Card>
-      )}
-
-      {s.lastRun && !s.running && (
-        <p className="text-sm text-muted">
-          Última execução: <a className="text-accent hover:underline" href={href(`/runs/${s.lastRun.id}`)}>{formatDateTime(s.lastRun.finishedAt ?? s.lastRun.queuedAt)}</a>{' '}
-          <StatusBadge status={s.lastRun.status} />
-        </p>
-      )}
-    </div>
-  )
-}
-
-function Stat({ label, value, tone, mono, children }: { label: string; value: string; tone?: 'warning' | 'danger'; mono?: boolean; children?: React.ReactNode }) {
-  return (
-    <div className="min-w-0 rounded-2xl border border-line bg-surface p-4">
-      <p className="text-xs text-muted">{label}</p>
-      <p className={`mt-1 truncate text-lg font-semibold ${tone === 'warning' ? 'text-warning' : tone === 'danger' ? 'text-danger' : ''} ${mono ? 'font-mono' : ''}`}>{value}</p>
-      <div className="mt-1 text-xs text-muted">{children}</div>
+            {s.lastRun && !s.running && (
+              <tr>
+                <td className="text-muted">última execução</td>
+                <td>
+                  <a className={link} href={href(`/runs/${s.lastRun.id}`)}>{formatDateTime(s.lastRun.finishedAt ?? s.lastRun.queuedAt)}</a>{' '}
+                  <StatusBadge status={s.lastRun.status} />
+                </td>
+              </tr>
+            )}
+          </tbody>
+        </table>
+      </div>
     </div>
   )
 }

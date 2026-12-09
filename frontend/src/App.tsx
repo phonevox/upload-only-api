@@ -1,7 +1,7 @@
 import { useAuth, isAdmin } from './auth'
 import { href, useRoute } from './router'
+import { useAppearance } from './appearance'
 import { Button, cx, Empty, Skeleton } from './ui/ui'
-import { IconLogout } from './ui/icons'
 import { LoginPage } from './pages/Login'
 import { RotatorPage } from './pages/Rotator'
 import { RunPage } from './pages/Run'
@@ -9,13 +9,23 @@ import { ConfigPage } from './pages/Config'
 import { UsersPage } from './pages/Users'
 
 const NAV = [
-  { path: '/', label: 'Rotator', match: (r: string[]) => r.length === 0 || r[0] === 'runs' },
-  { path: '/config', label: 'Configuração', match: (r: string[]) => r[0] === 'config' },
-  { path: '/users', label: 'Usuários', match: (r: string[]) => r[0] === 'users' },
+  { path: '/', label: 'rotator', match: (r: string[]) => r.length === 0 || r[0] === 'runs' },
+  { path: '/config', label: 'config', match: (r: string[]) => r[0] === 'config' },
+  { path: '/users', label: 'usuários', match: (r: string[]) => r[0] === 'users' },
+  { path: '/aparencia', label: 'aparência', match: (r: string[]) => r[0] === 'aparencia' },
 ]
+
+const MODE_LABEL = { system: 'sistema', dark: 'escuro', light: 'claro' } as const
+
+const Credit = () => (
+  <footer className="mx-auto max-w-[1100px] px-4 pb-24 text-xs text-muted sm:pb-8">
+    visual inspirado no cgit do <a className="text-link hover:bg-hover hover:text-hover-ink hover:underline" href="https://git.symlinx.net/daccfiles" target="_blank" rel="noopener">dacctal</a>
+  </footer>
+)
 
 export function App() {
   const { user, checking, logout } = useAuth()
+  const { active, cycleMode } = useAppearance()
   const route = useRoute()
 
   if (checking) return <main className="mx-auto max-w-5xl p-4"><Skeleton /></main>
@@ -36,33 +46,41 @@ export function App() {
   else if (route[0] === 'runs' && route[1]) page = <RunPage id={route[1]} />
   else if (route[0] === 'config') page = <ConfigPage />
   else if (route[0] === 'users') page = <UsersPage />
-  else page = <Empty title="Página não encontrada" action={<a className="text-accent underline" href={href('/')}>Ir para o início</a>} />
+  else page = <Empty title="Página não encontrada" action={<a className="text-link hover:bg-hover hover:text-hover-ink hover:underline" href={href('/')}>[ir para o início]</a>} />
 
+  const mode = MODE_LABEL[active.mode]
   return (
     <>
-      <header className="sticky top-0 z-20 border-b border-line bg-surface/90 backdrop-blur">
-        <div className="mx-auto flex h-14 max-w-5xl items-center gap-2 px-3 sm:gap-4 sm:px-4">
-          <span className="hidden font-semibold sm:inline">Painel</span>
-          <nav aria-label="Principal" className="-mx-1 flex min-w-0 flex-1 overflow-x-auto">
-            {NAV.map((n) => {
-              const active = n.match(route)
-              return (
-                <a
-                  key={n.path}
-                  href={href(n.path)}
-                  aria-current={active ? 'page' : undefined}
-                  className={cx('shrink-0 rounded-lg px-3 py-2 text-sm whitespace-nowrap', active ? 'bg-surface-2 font-medium text-ink' : 'text-muted hover:text-ink')}
-                >
-                  {n.label}
-                </a>
-              )
-            })}
-          </nav>
-          <span className="hidden max-w-40 truncate text-sm text-muted md:inline" title={user.username}>{user.username}</span>
-          <Button variant="ghost" onClick={logout} aria-label="Sair" className="px-2.5"><IconLogout /></Button>
-        </div>
-      </header>
-      <main className="mx-auto max-w-5xl px-3 pt-5 pb-24 sm:px-4 sm:pb-10">{page}</main>
+      <div className="mx-auto max-w-[1100px] px-4 pt-6">
+        <header className="flex flex-wrap items-end justify-between gap-3">
+          <div className="min-w-0">
+            <p className="text-[34px] leading-none font-bold">uoe<span className="text-link">/</span>painel</p>
+            <p className="mt-1.5 text-muted">upload-only-api · drive · rotator de backups</p>
+          </div>
+          <div className="flex flex-wrap items-center gap-1 text-muted">
+            <span className="max-w-48 truncate" title={user.username}>{user.username} <span className="text-ink">[{user.role}]</span></span>
+            <Button variant="ghost" onClick={() => void cycleMode()} aria-label={`Modo do tema: ${mode}. Trocar`}>[{mode}]</Button>
+            <Button variant="ghost" onClick={logout}>[sair]</Button>
+          </div>
+        </header>
+        <nav aria-label="Principal" className="mt-6 flex flex-wrap gap-1 bg-nav p-1">
+          {NAV.map((n) => {
+            const active = n.match(route)
+            return (
+              <a
+                key={n.path}
+                href={href(n.path)}
+                aria-current={active ? 'page' : undefined}
+                className={cx('px-3 py-1.5 text-[15px] whitespace-nowrap hover:bg-hover hover:text-hover-ink hover:underline', active ? 'bg-accent text-accent-ink' : 'text-muted')}
+              >
+                {n.label}
+              </a>
+            )
+          })}
+        </nav>
+      </div>
+      <main className="mx-auto max-w-[1100px] px-4 pt-7 pb-10">{page}</main>
+      <Credit />
     </>
   )
 }

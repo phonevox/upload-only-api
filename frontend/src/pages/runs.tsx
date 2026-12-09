@@ -23,28 +23,35 @@ export function DryRunBadge({ run }: { run: RunSummary }) {
 
 export const sourceLabel = (s: RunSummary['source']) => (s === 'cron' ? 'Agendada' : 'Manual')
 
+/** Linha da tabela zebrada de execuções (dentro de <table className="zebra">, ver RunsTable). */
 export function RunRow({ run }: { run: RunSummary }) {
   const finished = run.status === 'completed'
   return (
-    <li>
-      <a href={href(`/runs/${run.id}`)} className="flex flex-col gap-2 px-4 py-3 hover:bg-surface-2 sm:flex-row sm:items-center sm:gap-4">
-        <div className="flex min-w-0 flex-wrap items-center gap-2 sm:w-64 sm:flex-none">
-          <StatusBadge status={run.status} />
-          <DryRunBadge run={run} />
-        </div>
-        <div className="min-w-0 flex-1 text-sm">
-          <span title={formatDateTime(run.queuedAt)}>{formatRelative(run.queuedAt)}</span>
-          <span className="text-muted"> · {sourceLabel(run.source)}</span>
-          {run.error && <p className="truncate text-xs text-danger" title={run.error}>{run.error}</p>}
-        </div>
+    <tr>
+      <td className="whitespace-nowrap"><span className="flex gap-2"><StatusBadge status={run.status} /><DryRunBadge run={run} /></span></td>
+      <td className="whitespace-nowrap" title={formatDateTime(run.queuedAt)}>{formatRelative(run.queuedAt)}</td>
+      <td className="text-muted">{sourceLabel(run.source).toLowerCase()}</td>
+      <td className="text-right whitespace-nowrap">
         {finished && (
-          <dl className="flex shrink-0 gap-4 text-xs text-muted">
-            <div><dt className="sr-only">Pastas</dt><dd>{plural(run.rotables, 'pasta', 'pastas')}</dd></div>
-            <div><dt className="sr-only">Apagados</dt><dd>{run.dryRun ? plural(run.expiredCount, 'vencido', 'vencidos') : plural(run.deletedCount, 'apagado', 'apagados')}</dd></div>
-            {run.failureCount > 0 && <div><dt className="sr-only">Falhas</dt><dd className="text-danger">{plural(run.failureCount, 'falha', 'falhas')}</dd></div>}
-          </dl>
+          <>
+            {plural(run.rotables, 'pasta', 'pastas')} · {run.dryRun ? plural(run.expiredCount, 'vencido', 'vencidos') : plural(run.deletedCount, 'apagado', 'apagados')}
+            {run.failureCount > 0 && <span className="text-danger"> · {plural(run.failureCount, 'falha', 'falhas')}</span>}
+          </>
         )}
-      </a>
-    </li>
+        {run.error && <span className="block max-w-64 truncate text-xs text-danger" title={run.error}>{run.error}</span>}
+      </td>
+      <td className="w-px text-right"><a className="whitespace-nowrap text-link hover:bg-hover hover:text-hover-ink hover:underline" href={href(`/runs/${run.id}`)} aria-label={`Ver execução de ${formatDateTime(run.queuedAt)}`}>ver →</a></td>
+    </tr>
+  )
+}
+
+export function RunsTable({ runs }: { runs: RunSummary[] }) {
+  return (
+    <div className="overflow-x-auto">
+      <table className="zebra">
+        <thead><tr><th>status</th><th>quando</th><th>origem</th><th className="text-right">resultado</th><th><span className="sr-only">abrir</span></th></tr></thead>
+        <tbody>{runs.map((r) => <RunRow key={r.id} run={r} />)}</tbody>
+      </table>
+    </div>
   )
 }

@@ -24,23 +24,29 @@ export function LoginPage() {
 
   return (
     <main className="flex min-h-dvh items-center justify-center p-4">
-      <form onSubmit={submit} className="flex w-full max-w-sm flex-col gap-4 rounded-2xl border border-line bg-surface p-6">
+      <div className="flex w-full max-w-sm flex-col gap-6">
         <div>
-          <h1 className="text-xl font-semibold">Entrar no painel</h1>
-          <p className="mt-1 text-sm text-muted">Acesso para admin e superadmin.</p>
+          <p className="text-[34px] leading-none font-bold">uoe<span className="text-link">/</span>painel</p>
+          <p className="mt-1.5 text-muted">upload-only-api · drive · rotator de backups</p>
         </div>
-        <Field label="Usuário">
-          {({ id }) => <Input id={id} name="username" autoComplete="username" autoCapitalize="none" spellCheck={false} required autoFocus />}
-        </Field>
-        <Field label="Senha">
-          {({ id }) => <Input id={id} name="password" type="password" autoComplete="current-password" required />}
-        </Field>
-        {error && <p role="alert" className="text-sm text-danger">{error}</p>}
-        <Button type="submit" variant="primary" pending={pending}>Entrar</Button>
-        <Alert>
-          Cada login invalida o token anterior do mesmo usuário. Use uma conta só para o painel, nunca a de scripts de upload.
-        </Alert>
-      </form>
+        <form onSubmit={submit} className="flex flex-col gap-4">
+          <div>
+            <h1 className="text-sm font-bold"><span className="text-link">##</span> entrar</h1>
+            <p className="mt-1 text-sm text-muted">Acesso para admin e superadmin.</p>
+          </div>
+          <Field label="Usuário">
+            {({ id }) => <Input id={id} name="username" autoComplete="username" autoCapitalize="none" spellCheck={false} required autoFocus />}
+          </Field>
+          <Field label="Senha">
+            {({ id }) => <Input id={id} name="password" type="password" autoComplete="current-password" required />}
+          </Field>
+          {error && <p role="alert" className="text-sm text-danger">{error}</p>}
+          <Button type="submit" variant="primary" pending={pending}>[entrar]</Button>
+          <Alert>
+            Cada login invalida o token anterior do mesmo usuário. Use uma conta só para o painel, nunca a de scripts de upload.
+          </Alert>
+        </form>
+      </div>
     </main>
   )
 }
