@@ -1,9 +1,11 @@
 .env
-logs/*
 node_modules/
+**/logs/
+**/uploads/
+**/src/generated/
 *.sqlite
 *.log
 .pnpm-store/
-src/generated/
-uploads/*
+dist/
 docs/
+*.tsbuildinfo

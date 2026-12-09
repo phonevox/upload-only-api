@@ -1,0 +1,170 @@
+import { useEffect, useRef, useState } from 'react'
+import { api, errorText, type AuditEvent } from '../api'
+import { actionLabel, actionTone, AUDIT_CATEGORIES, formatValue, splitDetails, type ActionTone } from '../audit'
+import { formatDateTime, formatRelative } from '../format'
+import { useResource } from '../useResource'
+import { Button, Checkbox, cx, Dialog, Empty, ErrorState, Input, PageHeader, PullToRefresh, RefreshButton, Segmented, Skeleton, useToast } from '../ui/ui'
+
+type Page = { data: AuditEvent[]; nextCursor: number | null }
+
+/** "2026-12-09" (input date) → ISO do começo ou do fim do dia, no fuso do navegador. */
+const dayIso = (d: string, end = false) => (d ? new Date(`${d}T${end ? '23:59:59.999' : '00:00:00'}`).toISOString() : '')
+
+function query(f: { category: string; failures: boolean; actor: string; from: string; to: string }, cursor?: number) {
+  const p = new URLSearchParams()
+  if (f.category) p.set('category', f.category)
+  if (f.failures) p.set('ok', 'false')
+  if (f.actor.trim()) p.set('actor', f.actor.trim())
+  if (f.from) p.set('from', dayIso(f.from))
+  if (f.to) p.set('to', dayIso(f.to, true))
+  if (cursor) p.set('cursor', String(cursor))
+  return `/v1/audit?${p}`
+}
+
+export const who = (e: AuditEvent) => (e.actor ?? (e.actorType === 'service' ? 'token desconhecido' : '—'))
+
+export function AuditPage() {
+  const toast = useToast()
+  const [f, setF] = useState({ category: '', failures: false, actor: '', from: '', to: '' })
+  const [actorInput, setActorInput] = useState('')
+  const first = useResource<Page>(query(f))
+  const [more, setMore] = useState<Page[]>([])
+  const [loadingMore, setLoadingMore] = useState(false)
+  const [open, setOpen] = useState<number | null>(null)
+
+  // busca por quem: espera parar de digitar
+  useEffect(() => {
+    const t = setTimeout(() => setF((x) => (x.actor === actorInput ? x : { ...x, actor: actorInput })), 350)
+    return () => clearTimeout(t)
+  }, [actorInput])
+  // filtro novo ou recarga: recomeça da primeira página e descarta "carregar mais" que ainda esteja a caminho
+  const generation = useRef(0)
+  useEffect(() => { generation.current++; setMore([]) }, [f])
+
+  const rows = [...(first.data?.data ?? []), ...more.flatMap((p) => p.data)]
+  const next = more.length ? more[more.length - 1].nextCursor : first.data?.nextCursor
+  const opened = open === null ? null : rows.find((r) => r.id === open) ?? null
+
+  async function loadMore() {
+    if (!next) return
+    const gen = generation.current
+    setLoadingMore(true)
+    try {
+      const page = await api<Page>(query(f, next))
+      if (gen === generation.current) setMore((m) => [...m, page])
+    } catch (err) {
+      toast(errorText(err), 'danger')
+    } finally {
+      setLoadingMore(false)
+    }
+  }
+
+  const reload = () => { generation.current++; setMore([]); return first.reload() }
+
+  return (
+    <PullToRefresh onRefresh={reload}>
+      <PageHeader
+        title="auditoria"
+        actions={<RefreshButton onClick={() => void reload()} pending={first.loading} />}
+        below={
+          <div className="flex flex-col gap-3">
+            <Segmented label="Categoria" options={AUDIT_CATEGORIES} value={f.category} onChange={(category) => setF((x) => ({ ...x, category }))} />
+            <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
+              <Checkbox checked={f.failures} onChange={(e) => setF((x) => ({ ...x, failures: e.target.checked }))} label="Só falhas" />
+              <Input type="search" aria-label="Buscar por quem" placeholder="quem (pessoa ou svc:central)…" value={actorInput} onChange={(e) => setActorInput(e.target.value)} className="sm:max-w-56" />
+              <label className="flex items-center gap-2 text-sm text-muted">
+                de <Input type="date" value={f.from} onChange={(e) => setF((x) => ({ ...x, from: e.target.value }))} className="!w-auto" />
+              </label>
+              <label className="flex items-center gap-2 text-sm text-muted">
+                até <Input type="date" value={f.to} onChange={(e) => setF((x) => ({ ...x, to: e.target.value }))} className="!w-auto" />
+              </label>
+            </div>
+          </div>
+        }
+      />
+
+      {first.loading ? <Skeleton rows={6} /> : first.error ? (
+        <ErrorState error={first.error} onRetry={() => void reload()} />
+      ) : rows.length === 0 ? (
+        <Empty title={f.failures ? 'Nenhuma falha nesse filtro' : 'Nada registrado nesse filtro'}>
+          {f.failures ? 'Se o período estiver certo, está tudo fluindo.' : 'Mude a categoria ou o período para ver mais.'}
+        </Empty>
+      ) : (
+        <>
+          <div className="overflow-x-auto">
+            <table className="zebra">
+              <thead><tr><th>quando</th><th>quem</th><th>o que</th><th>alvo</th><th>resultado</th><th><span className="sr-only">detalhes</span></th></tr></thead>
+              <tbody>
+                {rows.map((e) => (
+                  <tr key={e.id}>
+                    <td className="whitespace-nowrap" title={formatDateTime(e.at)}>{formatRelative(e.at)}</td>
+                    <td className="whitespace-nowrap">{who(e)}</td>
+                    <td className="whitespace-nowrap"><ActionChip action={e.action} /></td>
+                    <td className="max-w-72 truncate font-mono text-muted" title={e.target ?? undefined}>{e.target ?? '—'}</td>
+                    <td className="whitespace-nowrap">
+                      {e.ok ? <span className="text-success">ok</span> : <b className="text-danger">falhou</b>}
+                      {!e.ok && typeof e.details?.reason === 'string' && <span className="ml-2 text-muted">{e.details.reason}</span>}
+                    </td>
+                    <td className="w-px text-right"><button type="button" className="link" onClick={() => setOpen(e.id)}>ver</button></td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+          {next && (
+            <div className="mt-4">
+              <Button onClick={() => void loadMore()} pending={loadingMore}>carregar mais</Button>
+            </div>
+          )}
+        </>
+      )}
+      {opened && <EventDialog e={opened} onClose={() => setOpen(null)} />}
+    </PullToRefresh>
+  )
+}
+
+const CHIP: Record<ActionTone, string> = {
+  success: '[--t:var(--color-success)] text-success',
+  info: '[--t:var(--color-link)] text-link',
+  danger: '[--t:var(--color-danger)] text-danger',
+  neutral: '[--t:var(--color-muted)] text-muted',
+}
+/** Ação como selo tingido: criar verde, editar azul, apagar vermelho. */
+export const ActionChip = ({ action }: { action: string }) => (
+  <span className={cx('bg-[color-mix(in_oklab,var(--t)_16%,transparent)] px-1.5 py-0.5 text-xs font-bold', CHIP[actionTone(action)])}>{actionLabel(action)}</span>
+)
+
+function EventDialog({ e, onClose }: { e: AuditEvent; onClose: () => void }) {
+  const { changes, rest } = splitDetails(e.details)
+  const meta = [who(e), formatDateTime(e.at), e.ip, e.action].filter(Boolean).join(' · ')
+  return (
+    <Dialog open wide onClose={onClose} title={`${actionLabel(e.action)}${e.target ? ` · ${e.target}` : ''}`}>
+      <div className="flex flex-col gap-4 text-sm">
+        <p className="text-xs text-muted">{meta}{!e.ok && <b className="ml-2 text-danger">falhou</b>}</p>
+        {changes.length === 0 && rest.length === 0 ? (
+          <p className="text-muted">Sem detalhes.</p>
+        ) : (
+          <dl className="divide-y divide-line border border-line">
+            {changes.map((c) => (
+              <div key={c.field} className="flex flex-wrap items-baseline justify-between gap-x-6 gap-y-1 px-3 py-2">
+                <dt className="text-muted">{c.field}</dt>
+                <dd className="min-w-0 text-right font-mono break-all">
+                  {c.note !== undefined ? <span className="text-link">{c.note}</span> : (
+                    <><s className="text-danger">{formatValue(c.from)}</s> <span aria-hidden="true" className="text-muted">→</span><span className="sr-only">para</span> <span className="text-success">{formatValue(c.to)}</span></>
+                  )}
+                </dd>
+              </div>
+            ))}
+            {rest.map((d) => (
+              <div key={d.key} className="flex flex-wrap items-baseline justify-between gap-x-6 gap-y-1 px-3 py-2">
+                <dt className="text-muted">{d.key}</dt>
+                <dd className="min-w-0 text-right font-mono break-all">{formatValue(d.value)}</dd>
+              </div>
+            ))}
+          </dl>
+        )}
+      </div>
+    </Dialog>
+  )
+}
+

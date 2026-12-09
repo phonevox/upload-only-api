@@ -1,9 +1,90 @@
+# Tudo numa máquina: Postgres + backend (API + 1 worker) + painel.
+#
+#   docker compose up -d --build                                   # sobe tudo
+#   docker compose --profile scale up -d --scale worker=3          # + 3 workers extras nesta máquina
+#
+# Worker em outra máquina: mesma imagem do backend com APP_MODE=worker e DATABASE_URL
+# apontando para este Postgres (descomente "ports" no serviço db). Veja o README.
+#
+# Segredos e config do backend (Google, Discord, JWT, ROTATOR_*): backend/.env (copie de backend/.env.example),
+# ou o .env da raiz (é onde o Dokploy grava a aba Environment).
+
+x-backend: &backend
+  build: ./backend
+  restart: unless-stopped
+  # backend/.env no uso local; no Dokploy, a aba Environment vira o .env da raiz. Vale o que existir.
+  env_file:
+    - path: ./backend/.env
+      required: false
+    - path: ./.env
+      required: false
+  volumes:
+    - ./backend/logs:/app/logs
+
 services:
-  app:
-    build: .
-    ports:
-      - "${DOCKER_PORT_EXTERNAL:-3000}:${DOCKER_PORT_INTERNAL:-3000}"
+  db:
+    image: postgres:17-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: upload
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-upload}
+      POSTGRES_DB: upload
     volumes:
-      - ./db.sqlite:/app/src/prisma/db
-    env_file:
-      - .env
+      - pgdata:/var/lib/postgresql/data
+    # ports:
+    #   - "5432:5432"   # só se houver worker em outra máquina (restrinja no firewall)
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U upload -d upload"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+  backend:
+    <<: *backend
+    environment:
+      APP_MODE: all
+      FASTIFY_PORT: 3000
+      DATABASE_URL: postgresql://upload:${POSTGRES_PASSWORD:-upload}@db:5432/upload
+    # sem porta publicada: tudo entra pelo painel (frontend), que aplica o PANEL_ALLOWED_IPS.
+    # Publicar a 3000 abriria a API inteira sem essa restrição. Para acesso direto local:
+    # ports:
+    #   - "127.0.0.1:${API_PORT:-3000}:3000"
+    depends_on:
+      db:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://127.0.0.1:3000/health >/dev/null || exit 1"]
+      interval: 10s
+      timeout: 5s
+      start_period: 40s
+      retries: 5
+
+  # workers extras (só com --profile scale). O backend acima já roda um worker.
+  worker:
+    <<: *backend
+    profiles: [scale]
+    volumes: [] # logs só no stdout (docker compose logs worker): vários processos no mesmo arquivo rotativo se atrapalham
+    environment:
+      APP_MODE: worker
+      DATABASE_URL: postgresql://upload:${POSTGRES_PASSWORD:-upload}@db:5432/upload
+    depends_on:
+      backend:
+        condition: service_healthy # o backend cria as tabelas antes
+
+  frontend:
+    build: ./frontend
+    restart: unless-stopped
+    environment:
+      API_UPSTREAM: http://backend:3000
+      # IPs/CIDRs que podem abrir o painel e a API (espaço ou vírgula). Vazio: aberto para todos.
+      # O /v1/upload fica sempre aberto (as centrais mandam backup de fora).
+      PANEL_ALLOWED_IPS: ${PANEL_ALLOWED_IPS:-}
+      # de quem aceitar o X-Forwarded-For (o proxy na frente; padrão: redes privadas, onde fica o Traefik)
+      TRUSTED_PROXIES: ${TRUSTED_PROXIES:-10.0.0.0/8 172.16.0.0/12 192.168.0.0/16}
+    ports:
+      - "${PANEL_PORT:-8080}:80"
+    depends_on:
+      - backend
+
+volumes:
+  pgdata:

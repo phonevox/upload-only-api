@@ -1,0 +1,242 @@
+import { useMemo, useState, type FormEvent } from 'react'
+import { useAuth } from '../auth'
+import { can } from '../permissions'
+import { api, ApiError, errorText, type ServiceAccount } from '../api'
+import { formatDateTime, formatRelative } from '../format'
+import { conventionRootPath } from '../rootPath'
+import { useResource } from '../useResource'
+import { IconPlus } from '../ui/icons'
+import { Badge, Button, ConfirmDialog, Dialog, Empty, ErrorState, Field, Input, PageHeader, PullToRefresh, RefreshButton, RowMenu, Skeleton, useToast } from '../ui/ui'
+
+type Issued = { account: ServiceAccount; token: string }
+type Confirm = { kind: 'token' | 'revoke' | 'delete'; account: ServiceAccount }
+
+/** Como a central aparece para gente: o nome de exibição, se houver. */
+const labelOf = (a: ServiceAccount) => a.displayName || a.name
+
+const CONFIRM = {
+  token: { title: 'Gerar token novo?', label: 'Gerar', text: 'O token atual para de valer na hora, e a central para de mandar backup até receber o novo.' },
+  revoke: { title: 'Revogar esta conta?', label: 'Revogar', text: 'A central para de mandar backup até você reativar a conta; o token continua o mesmo.' },
+  delete: { title: 'Apagar esta conta?', label: 'Apagar', text: 'A conta some de vez e o token dela para de funcionar.' },
+}
+
+export function CentraisPage() {
+  const list = useResource<{ data: ServiceAccount[] }>('/v1/service-accounts')
+  const canOperate = can(useAuth().user, 'panel.operate')
+  const toast = useToast()
+  const [editing, setEditing] = useState<ServiceAccount | 'new' | null>(null)
+  const [issued, setIssued] = useState<Issued | null>(null)
+  const [confirm, setConfirm] = useState<Confirm | null>(null)
+  const [pending, setPending] = useState(false)
+
+  async function act(c: Confirm) {
+    setPending(true)
+    try {
+      const base = `/v1/service-accounts/${c.account.id}`
+      if (c.kind === 'token') setIssued(await api<Issued>(`${base}/token`, { method: 'POST' }))
+      else if (c.kind === 'revoke') { await api(`${base}/revoke`, { method: 'POST' }); toast(`${labelOf(c.account)} revogada.`) }
+      else { await api(base, { method: 'DELETE' }); toast(`${labelOf(c.account)} apagada.`) }
+      setConfirm(null)
+      void list.reload({ silent: true })
+    } catch (err) {
+      toast(errorText(err), 'danger')
+    } finally {
+      setPending(false)
+    }
+  }
+
+  async function restore(a: ServiceAccount) {
+    try {
+      await api(`/v1/service-accounts/${a.id}/restore`, { method: 'POST' })
+      toast(`${labelOf(a)} reativada.`)
+      void list.reload({ silent: true })
+    } catch (err) {
+      toast(errorText(err), 'danger')
+    }
+  }
+
+  const [q, setQ] = useState('')
+  const all = useMemo(() => list.data?.data ?? [], [list.data])
+  const needle = q.trim().toLowerCase()
+  const rows = needle ? all.filter((a) => [a.name, a.displayName ?? '', a.root_path, a.description ?? ''].some((v) => v.toLowerCase().includes(needle))) : all
+  return (
+    <PullToRefresh onRefresh={() => list.reload()}>
+      <PageHeader
+        title="centrais"
+        description="Contas de serviço que as centrais usam para mandar backup. Cada uma só sobe arquivos na própria pasta e não entra no painel."
+        actions={<>
+          <RefreshButton onClick={() => void list.reload()} pending={list.loading} />
+          {canOperate && <Button variant="primary" onClick={() => setEditing('new')}><IconPlus /> Nova central</Button>}
+        </>}
+        below={all.length > 0 && <Input type="search" aria-label="Buscar central" placeholder="Buscar por nome, pasta ou descrição…" value={q} onChange={(e) => setQ(e.target.value)} className="sm:max-w-sm" />}
+      />
+
+      {list.loading ? <Skeleton rows={4} /> : list.error ? (
+        <ErrorState error={list.error} onRetry={() => void list.reload()} />
+      ) : rows.length === 0 && needle ? (
+        <Empty title={`Nenhuma central com “${q.trim()}”`} action={<Button onClick={() => setQ('')}>Limpar busca</Button>} />
+      ) : rows.length === 0 ? (
+        <Empty title="Nenhuma central ainda" action={canOperate && <Button onClick={() => setEditing('new')}>criar a primeira</Button>}>
+          As centrais configuradas antes disso continuam usando contas de usuário e seguem funcionando normalmente.
+        </Empty>
+      ) : (
+        <div className="overflow-x-auto">
+          <table className="zebra">
+            <thead><tr><th>nome</th><th>pasta</th><th>token</th><th>último backup</th><th><span className="sr-only">ações</span></th></tr></thead>
+            <tbody>
+              {rows.map((a) => (
+                <tr key={a.id}>
+                  <td className="whitespace-nowrap">
+                    <b>{labelOf(a)}</b> {a.revokedAt && <Badge tone="danger">revogada</Badge>}
+                    {a.displayName && <span className="block font-mono text-xs text-muted">{a.name}</span>}
+                    {a.description && <span className="block text-xs text-muted">{a.description}</span>}
+                  </td>
+                  <td className="font-mono text-muted">{a.root_path}</td>
+                  <td className="font-mono whitespace-nowrap text-muted">uoe_svc_{a.tokenPrefix}…</td>
+                  <td className="whitespace-nowrap" title={a.lastUsedAt ? formatDateTime(a.lastUsedAt) : undefined}>
+                    {a.lastUsedAt ? formatRelative(a.lastUsedAt) : <span className="text-muted">nunca</span>}
+                  </td>
+                  <td className="w-px text-right">
+                    {canOperate && <RowMenu
+                      label={`Ações de ${labelOf(a)}`}
+                      actions={[
+                        { label: 'Editar', onSelect: () => setEditing(a) },
+                        { label: 'Gerar token novo', onSelect: () => setConfirm({ kind: 'token', account: a }) },
+                        a.revokedAt
+                          ? { label: 'Reativar', onSelect: () => void restore(a) }
+                          : { label: 'Revogar', onSelect: () => setConfirm({ kind: 'revoke', account: a }), danger: true },
+                        { label: 'Apagar', onSelect: () => setConfirm({ kind: 'delete', account: a }), danger: true },
+                      ]}
+                    />}
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
+
+      {editing && (
+        <AccountForm
+          account={editing === 'new' ? null : editing}
+          onClose={() => setEditing(null)}
+          onSaved={(res) => {
+            setEditing(null)
+            if ('token' in res) setIssued(res)
+            else toast(`${labelOf(res)} salva.`)
+            void list.reload({ silent: true })
+          }}
+        />
+      )}
+
+      {confirm && (
+        <ConfirmDialog open title={CONFIRM[confirm.kind].title} confirmLabel={CONFIRM[confirm.kind].label} pending={pending} onCancel={() => setConfirm(null)} onConfirm={() => void act(confirm)}>
+          <b>{labelOf(confirm.account)}</b>: {CONFIRM[confirm.kind].text}
+        </ConfirmDialog>
+      )}
+
+      {issued && <TokenDialog issued={issued} onClose={() => setIssued(null)} />}
+    </PullToRefresh>
+  )
+}
+
+function TokenDialog({ issued, onClose }: { issued: Issued; onClose: () => void }) {
+  const toast = useToast()
+  // navigator.clipboard só existe em HTTPS/localhost; em HTTP vira o aviso de copiar na mão
+  const copy = () =>
+    Promise.resolve().then(() => navigator.clipboard.writeText(issued.token)).then(
+      () => toast('Token copiado.'),
+      () => toast('Não deu para copiar; selecione o token e copie na mão.', 'danger'),
+    )
+  return (
+    <Dialog open sticky onClose={onClose} title={`token de ${issued.account.name}`} footer={<Button variant="primary" onClick={onClose}>já copiei</Button>}>
+      <div className="flex flex-col gap-3 text-sm">
+        <p>Este token não aparece de novo. Na central, rode o <code>pvx autobackup</code> e escolha “Usar um token já autenticado”.</p>
+        <div className="flex items-center gap-2 bg-surface px-3 py-2">
+          <code className="min-w-0 flex-1 font-mono break-all select-all">{issued.token}</code>
+          <Button onClick={() => void copy()}>copiar</Button>
+        </div>
+      </div>
+    </Dialog>
+  )
+}
+
+function AccountForm({ account, onClose, onSaved }: { account: ServiceAccount | null; onClose: () => void; onSaved: (r: Issued | ServiceAccount) => void }) {
+  const isNew = !account
+  const [name, setName] = useState(account?.name ?? '')
+  const [rootPath, setRootPath] = useState(account?.root_path ?? '')
+  const [description, setDescription] = useState(account?.description ?? '')
+  const [displayName, setDisplayName] = useState(account?.displayName ?? '')
+  const [conv, setConv] = useState({ cliente: '', contrato: '', empresa: '' })
+  const [errors, setErrors] = useState<Record<string, string>>({})
+  const [formError, setFormError] = useState<string | null>(null)
+  const [pending, setPending] = useState(false)
+
+  // os três campos do padrão do pvx preenchem nome e pasta juntos
+  const setConvField = (k: keyof typeof conv, v: string) => {
+    const next = { ...conv, [k]: v }
+    setConv(next)
+    const path = conventionRootPath(next.cliente, next.contrato, next.empresa)
+    if (path) {
+      setRootPath(path)
+      if (isNew) setName(path.slice('clientes/'.length))
+    }
+  }
+
+  async function submit(e: FormEvent) {
+    e.preventDefault()
+    setPending(true)
+    setErrors({})
+    setFormError(null)
+    try {
+      const body = { root_path: rootPath.trim(), description: description.trim() || null, displayName: displayName.trim() || null }
+      const res = isNew
+        ? await api<Issued>('/v1/service-accounts', { method: 'POST', json: { name: name.trim(), ...body } })
+        : await api<ServiceAccount>(`/v1/service-accounts/${account.id}`, { method: 'PATCH', json: body })
+      onSaved(res)
+    } catch (err) {
+      if (err instanceof ApiError && Object.keys(err.fields).length) setErrors(err.fields)
+      setFormError(errorText(err))
+    } finally {
+      setPending(false)
+    }
+  }
+
+  return (
+    <Dialog
+      open
+      onClose={onClose}
+      title={isNew ? 'nova central' : `editar ${labelOf(account)}`}
+      footer={<><Button onClick={onClose}>cancelar</Button><Button variant="primary" type="submit" form="svc-form" pending={pending}>{isNew ? 'criar e ver o token' : 'salvar'}</Button></>}
+    >
+      <form id="svc-form" onSubmit={submit} noValidate className="flex flex-col gap-4">
+        {isNew && (
+          <fieldset className="grid gap-2 sm:grid-cols-3">
+            <legend className="mb-1 text-sm text-muted">No padrão do pvx (opcional): preenche o nome e a pasta</legend>
+            {/* com "ex.:" no placeholder, o rótulo visível é o que diz o que é cada campo */}
+            <Field label="Cliente">{(f) => <Input id={f.id} placeholder="ex.: acme" value={conv.cliente} onChange={(e) => setConvField('cliente', e.target.value)} />}</Field>
+            <Field label="Contrato">{(f) => <Input id={f.id} placeholder="ex.: 001" value={conv.contrato} onChange={(e) => setConvField('contrato', e.target.value)} />}</Field>
+            <Field label="Empresa">{(f) => <Input id={f.id} placeholder="ex.: 002" value={conv.empresa} onChange={(e) => setConvField('empresa', e.target.value)} />}</Field>
+          </fieldset>
+        )}
+        <div className={isNew ? 'grid gap-4 sm:grid-cols-2' : 'contents'}>
+        {isNew && (
+          <Field label="Nome" error={errors.name} help="Letras minúsculas, números e -. É o que identifica a central na pasta e na auditoria, e não dá para mudar depois.">
+            {(f) => <Input id={f.id} aria-describedby={f.describedBy} aria-invalid={f.invalid} value={name} onChange={(e) => setName(e.target.value)} placeholder="ex.: acme-telecom" className="font-mono" spellCheck={false} autoComplete="off" />}
+          </Field>
+        )}
+        <Field label="Nome de exibição (opcional)" error={errors.displayName}>
+          {(f) => <Input id={f.id} aria-describedby={f.describedBy} aria-invalid={f.invalid} value={displayName} onChange={(e) => setDisplayName(e.target.value)} maxLength={100} placeholder="ex.: ACME Telecom" />}
+        </Field>
+        </div>
+        <Field label="Pasta no Drive" error={errors.root_path} help="Os backups da central caem dentro dela.">
+          {(f) => <Input id={f.id} aria-describedby={f.describedBy} aria-invalid={f.invalid} value={rootPath} onChange={(e) => setRootPath(e.target.value)} placeholder="ex.: clientes/acmetelecom" className="font-mono" spellCheck={false} autoComplete="off" />}
+        </Field>
+        <Field label="Descrição (opcional)" error={errors.description}>
+          {(f) => <Input id={f.id} aria-describedby={f.describedBy} aria-invalid={f.invalid} value={description} onChange={(e) => setDescription(e.target.value)} placeholder="ex.: central da matriz, Issabel" />}
+        </Field>
+        {formError && <p role="alert" className="text-sm text-danger">{formError}</p>}
+      </form>
+    </Dialog>
+  )
+}

@@ -1,0 +1,62 @@
+@import "tailwindcss";
+
+/*
+  Tokens do painel. Use só estes nomes (bg-surface, text-muted, text-link, ...), nunca hex solto.
+  Os valores reais vêm de --t-* no <html>, escritos pelo appearance.tsx (cores do usuário) e pelo
+  script inline do index.html (cache, antes do React). O fallback é o preset padrão "lima + violeta".
+*/
+@theme {
+  --color-bg: var(--t-bg, light-dark(#f3f1ec, #121314));
+  --color-surface: var(--t-surface, light-dark(#eae8e3, #1b1c1d));
+  --color-surface-2: var(--t-surface-2, light-dark(#e2e0dc, #232424));
+  --color-row-hover: var(--t-row-hover, light-dark(#ebe6ef, #292735));
+  --color-nav: var(--t-nav, light-dark(#eae8e3, #1b1c1d));
+  --color-line: var(--t-line, light-dark(#cbc9c5, #3b3b3b));
+  --color-ink: var(--t-ink, light-dark(#141414, #f4f2ee));
+  --color-muted: var(--t-muted, light-dark(#646462, #a3a2a0));
+  --color-accent: var(--t-accent, light-dark(#c3f26b, #c3f26b));
+  --color-accent-ink: var(--t-accent-ink, light-dark(#141414, #141414));
+  --color-hover: var(--t-hover, light-dark(#b7a4ff, #b7a4ff));
+  --color-hover-ink: var(--t-hover-ink, light-dark(#141414, #141414));
+  --color-link: var(--t-link, light-dark(#5a6d37, #c3f26b));
+  --color-danger: var(--t-danger, light-dark(#b4231a, #ff7a6e));
+  --color-success: var(--t-success, light-dark(#1f7a2e, #8fd98a));
+  --color-warning: var(--t-warning, light-dark(#e8c53a, #f2d36b));
+  --color-warning-ink: var(--t-warning-ink, light-dark(#7a5d00, #f2d36b));
+  --font-mono: var(--t-font, 'JetBrains Mono', ui-monospace, monospace);
+  --font-sans: var(--font-mono);
+}
+
+:root { color-scheme: light dark; scrollbar-gutter: stable; }
+/* barra de rolagem fina e chapada, nas cores do tema (a nativa destoa do resto) */
+* { scrollbar-width: thin; scrollbar-color: var(--color-line) transparent; }
+html, body { overscroll-behavior-y: contain; } /* bloqueia o pull-to-refresh nativo; o nosso substitui */
+body { @apply bg-bg text-ink font-mono text-sm antialiased; }
+:focus-visible { outline: 2px solid var(--color-accent); outline-offset: 2px; }
+
+dialog::backdrop { background: rgb(0 0 0 / 0.55); }
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation-duration: 0.01ms !important; transition-duration: 0.01ms !important; }
+}
+
+/* Link de texto: bloco de hover com folga dos lados (a margem negativa mantém o texto alinhado). */
+@utility link {
+  color: var(--color-link);
+  padding-inline: 0.3rem;
+  margin-inline: -0.3rem;
+  &:hover { background: var(--color-hover); color: var(--color-hover-ink); text-decoration: underline; }
+}
+
+/* Tabela zebrada do visual flat mono: <table class="zebra">. Só linha clicável inteira (cursor-pointer) ganha hover. */
+.zebra { width: 100%; border-collapse: collapse; }
+.zebra > tbody > tr:nth-child(odd) { background: var(--color-surface); }
+.zebra > tbody > tr:nth-child(even) { background: var(--color-surface-2); }
+.zebra > tbody > tr.cursor-pointer:hover { background: var(--color-row-hover); }
+.zebra > thead > tr { background: var(--color-nav); }
+.zebra th { text-align: left; font-weight: 700; padding: 6px 10px 6px 14px; color: var(--color-muted); white-space: nowrap; }
+.zebra td { padding: 10px 10px 10px 14px; vertical-align: baseline; }
+
+/* toast entra deslizando da direita */
+@keyframes toast-in { from { opacity: 0; transform: translateX(12px); } to { opacity: 1; transform: none; } }
+@media (prefers-reduced-motion: reduce) { [class*="toast-in"] { animation: none !important; } }

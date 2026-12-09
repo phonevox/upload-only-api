@@ -1,0 +1,137 @@
+generator client {
+  provider = "prisma-client-js"
+  output   = "../generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum Role {
+  user
+  admin
+  superadmin
+}
+
+model User {
+  id        Int     @id @default(autoincrement())
+  username  String  @unique
+  password  String
+  email     String? @unique
+  role      Role
+  permissions Json? // lista de chaves; null = segue o preset do role (services/v1/permissions)
+  root_path String? // DRIVE_ROOT_FOLDER + USER_ROOT_PATH + request.path = upload destination
+  token     String  @unique
+  preference UserPreference?
+}
+
+// Conta de serviço: uma por central de cliente. Só faz upload na própria pasta; o token
+// (uoe_svc_...) aparece uma vez e o banco guarda só o sha256. Não entra no painel.
+model ServiceAccount {
+  id          Int       @id @default(autoincrement())
+  name        String    @unique
+  displayName String? // nome amigável no painel; o name continua sendo a chave
+  root_path   String
+  description String?
+  tokenHash   String    @unique
+  tokenPrefix String
+  createdAt   DateTime  @default(now())
+  createdBy   String
+  lastUsedAt  DateTime?
+  revokedAt   DateTime?
+}
+
+// Sessão do painel (login pela web): expira por inatividade e por idade. Guarda só o hash do token.
+// O token de API (User.token) continua sem expirar: é o que centrais e scripts usam.
+model PanelSession {
+  id         Int      @id @default(autoincrement())
+  tokenHash  String   @unique
+  userId     Int
+  createdAt  DateTime @default(now())
+  lastSeenAt DateTime
+
+  @@index([userId])
+}
+
+// Registro de auditoria: tudo o que acontece (pessoas, centrais, retenção, rotator, uploads, logins).
+// Nunca guarda segredo. O worker apaga o que passa de 180 dias.
+model AuditEvent {
+  id        Int      @id @default(autoincrement())
+  at        DateTime @default(now())
+  actorType String // user | service | system
+  actor     String?
+  action    String
+  target    String?
+  ok        Boolean
+  ip        String?
+  details   Json?
+
+  @@index([at])
+  @@index([ok])
+  @@index([action, at])
+}
+
+// Preferências do painel por usuário (1:1). appearance: JSON validado em appearanceSchema (v1).
+model UserPreference {
+  userId     Int      @id
+  user       User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  appearance Json
+  updatedAt  DateTime @updatedAt
+}
+
+// Configuração do rotator de backups (linha única, id = 1). Editável via /v1/rotator/config.
+// Segredos (webhook do Discord, credenciais do Google) e o DRY_RUN mestre ficam no env.
+model RotatorConfig {
+  id                      Int     @id @default(1)
+  schedulerEnabled        Boolean @default(true)
+  cronSchedule            String  @default("30 7 * * *")
+  rotatePeriodDays        Int     @default(7)
+  keepLastFile            Boolean @default(true) // false: uma pasta só com vencidos pode ficar vazia
+  clientsFolderId         String?
+  configurationFolderName String  @default("configuration")
+  manualRotate            String  @default("[]") // JSON: [{ "id": "<folderId>", "name": "<nome exibido>" }]
+  concurrency             Int     @default(5)
+}
+
+// Fila + histórico de execuções do rotator. A API enfileira (queued); um worker reivindica e executa.
+// ponytail: sem limpeza automática (~1 execução/dia); apague registros antigos se o banco crescer demais.
+model RotatorRun {
+  id              String    @id // uuid, ou cron-<minuto> (id determinístico: N workers, 1 execução)
+  source          String    // cron | http
+  status          String    // queued | running | completed | failed | interrupted
+  requestedDryRun Boolean   @default(false) // pedido via ?dryRun=true
+  dryRun          Boolean?  // efetivo, decidido pelo worker ao reivindicar (ROTATOR_DRY_RUN do worker)
+  workerId        String?
+  queuedAt        DateTime  @default(now())
+  startedAt       DateTime?
+  heartbeatAt     DateTime?
+  finishedAt      DateTime?
+  rotables        Int       @default(0)
+  expiredCount    Int       @default(0)
+  deletedCount    Int       @default(0)
+  anchoredCount   Int       @default(0)
+  failureCount    Int       @default(0)
+  error           String?
+  result          String?   // JSON completo do resultado (pastas, arquivos vencidos, falhas)
+
+  @@index([status, queuedAt])
+  @@index([queuedAt])
+}
+
+// Trava global (linha única): no máximo uma execução do rotator por vez, entre todos os workers.
+// Considerada livre se runId for null ou se o heartbeat estiver velho (worker morreu).
+model RotatorLock {
+  id          Int       @id @default(1)
+  runId       String?
+  heartbeatAt DateTime?
+}
+
+// Presença dos workers, para o painel mostrar quem está online e com qual dry-run.
+model RotatorWorker {
+  id           String   @id // hostname:pid
+  startedAt    DateTime @default(now())
+  lastSeenAt   DateTime
+  masterDryRun Boolean
+  cronSchedule String?  // null = agendamento desligado
+}
