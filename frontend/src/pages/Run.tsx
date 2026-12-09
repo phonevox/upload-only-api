@@ -26,7 +26,7 @@ export function RunPage({ id }: { id: string }) {
   const live = run.data?.status === 'queued' || run.data?.status === 'running'
   useInterval(() => void run.reload({ silent: true }), live ? 4000 : null)
 
-  const back = <a href={href('/')} className="mb-4 inline-flex text-sm text-link hover:bg-hover hover:text-hover-ink hover:underline">← rotator</a>
+  const back = <a href={href('/rotator')} className="mb-4 inline-flex text-sm text-link hover:bg-hover hover:text-hover-ink hover:underline">← rotator</a>
 
   if (run.loading) return <>{back}<Skeleton rows={4} /></>
   if (run.error || !run.data) return <>{back}<ErrorState error={run.error ?? 'Execução não encontrada.'} onRetry={() => void run.reload()} /></>

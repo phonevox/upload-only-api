@@ -3,6 +3,7 @@ import { api, ApiError, errorText, type RotatorStatus, type RunSummary } from '.
 import { formatDateTime, formatRelative, plural } from '../format'
 import { href } from '../router'
 import { useInterval, useResource } from '../useResource'
+import { describeCron } from '../cron'
 import { Alert, Badge, Button, Card, Checkbox, Dialog, Empty, ErrorState, PageHeader, PullToRefresh, RefreshButton, Skeleton, useToast } from '../ui/ui'
 import { IconPlay } from '../ui/icons'
 import { DryRunBadge, RunsTable, sourceLabel, StatusBadge } from './runs'
@@ -113,7 +114,7 @@ function StatusPanel({ s }: { s: RotatorStatus }) {
             <tr>
               <td className="text-muted">agendamento</td>
               <td>
-                <span className={schedules[0] ? 'font-mono' : ''}>{online === 0 ? '—' : schedules.length === 1 ? (schedules[0] ?? 'desligado') : 'sincronizando…'}</span>{' '}
+                <span title={schedules[0] ?? undefined}>{online === 0 ? '—' : schedules.length === 1 ? (schedules[0] ? describeCron(schedules[0]) : 'desligado') : 'sincronizando…'}</span>{' '}
                 <a className={link} href={href('/config')}>alterar →</a>
               </td>
             </tr>

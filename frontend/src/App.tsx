@@ -9,9 +9,11 @@ import { ConfigPage } from './pages/Config'
 import { UsersPage } from './pages/Users'
 import { AppearancePage } from './pages/Appearance'
 import { AboutPage } from './pages/About'
+import { HomePage } from './pages/Home'
 
 const NAV = [
-  { path: '/', label: 'rotator', match: (r: string[]) => r.length === 0 || r[0] === 'runs' },
+  { path: '/', label: 'index', match: (r: string[]) => r.length === 0 },
+  { path: '/rotator', label: 'rotator', match: (r: string[]) => r[0] === 'rotator' || r[0] === 'runs' },
   { path: '/config', label: 'config', match: (r: string[]) => r[0] === 'config' },
   { path: '/users', label: 'usuários', match: (r: string[]) => r[0] === 'users' },
   { path: '/aparencia', label: 'aparência', match: (r: string[]) => r[0] === 'aparencia' },
@@ -39,7 +41,8 @@ export function App() {
   }
 
   let page
-  if (route.length === 0) page = <RotatorPage />
+  if (route.length === 0) page = <HomePage />
+  else if (route[0] === 'rotator') page = <RotatorPage />
   else if (route[0] === 'runs' && route[1]) page = <RunPage id={route[1]} />
   else if (route[0] === 'config') page = <ConfigPage />
   else if (route[0] === 'users') page = <UsersPage />
