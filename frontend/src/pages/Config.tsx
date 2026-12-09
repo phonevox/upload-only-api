@@ -158,7 +158,7 @@ function ConfigForm({ saved, onSaved }: { saved: RotatorConfig; onSaved: (c: Rot
       </Card>
 
       {/* 2. quanto tempo */}
-      <Card title="Por quanto tempo guardar">
+      <Card title="Retenção">
         <div className="flex flex-col gap-4">
           <Field label="Dias" error={err('rotatePeriodDays')} hint="Backups mais velhos que isso são apagados na rotação.">
             {(f) => <Input id={f.id} aria-describedby={f.describedBy} aria-invalid={f.invalid} type="number" inputMode="numeric" min={1} value={d.rotatePeriodDays} onChange={(e) => set('rotatePeriodDays', e.target.value)} className="sm:max-w-32" />}
