@@ -87,15 +87,45 @@ export function Checkbox({ label, hint, tip, help, ...p }: InputHTMLAttributes<H
   return <span className="flex items-start gap-1.5">{box}<span className="pt-1"><Help id={helpId} text={help} /></span></span>
 }
 
-/** [?] com balão: aparece no hover e no foco do teclado; o texto também é lido pelo leitor de tela. */
+/**
+ * [?] com balão: aparece no hover e no foco do teclado; o texto também é lido pelo leitor de tela.
+ * O balão vai para a camada de cima (Popover API), então diálogo com rolagem não corta.
+ */
 export function Help({ id, text }: { id?: string; text: string }) {
+  const ownId = useId().replace(/:/g, '')
+  const tipId = id ?? `help-${ownId}`
+  const anchor = useRef<HTMLSpanElement>(null)
+  const tip = useRef<HTMLSpanElement>(null)
+  const show = () => {
+    const a = anchor.current, t = tip.current
+    if (!a || !t) return
+    if (!t.matches(':popover-open')) t.showPopover()
+    const r = a.getBoundingClientRect()
+    const below = r.bottom + 6 + t.offsetHeight <= window.innerHeight
+    t.style.top = `${below ? r.bottom + 6 : r.top - 6 - t.offsetHeight}px`
+    t.style.left = `${Math.min(Math.max(8, r.left), window.innerWidth - t.offsetWidth - 8)}px`
+  }
+  const hide = () => { if (tip.current?.matches(':popover-open')) tip.current.hidePopover() }
   return (
-    <span className="group relative inline-flex">
-      <span tabIndex={0} aria-label="Ajuda" className="cursor-help text-xs text-link hover:bg-hover hover:text-hover-ink focus-visible:bg-hover focus-visible:text-hover-ink">[?]</span>
-      <span id={id} role="tooltip" className="pointer-events-none invisible absolute bottom-full left-0 z-30 mb-1 w-64 bg-ink px-2.5 py-1.5 text-xs text-bg opacity-0 transition-opacity group-focus-within:visible group-focus-within:opacity-100 group-hover:visible group-hover:opacity-100">
+    <>
+      <span
+        ref={anchor}
+        tabIndex={0}
+        aria-label="Ajuda"
+        aria-describedby={tipId}
+        onMouseEnter={show}
+        onMouseLeave={hide}
+        onFocus={show}
+        onBlur={hide}
+        onKeyDown={(e) => e.key === 'Escape' && hide()}
+        className="cursor-help text-xs text-link hover:bg-hover hover:text-hover-ink focus-visible:bg-hover focus-visible:text-hover-ink"
+      >
+        [?]
+      </span>
+      <span ref={tip} id={tipId} role="tooltip" popover="manual" className="pointer-events-none fixed m-0 w-max max-w-64 bg-ink px-2.5 py-1.5 text-xs text-bg">
         {text}
       </span>
-    </span>
+    </>
   )
 }
 
