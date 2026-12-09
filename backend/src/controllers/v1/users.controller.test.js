@@ -152,3 +152,22 @@ describe("auditoria: revisão final", () => {
     expect(audited("user.update")[0]).toMatchObject({ target: "outro", ok: false, details: { reason: "email_in_use" } });
   });
 });
+
+describe("conta root e a própria conta", () => {
+  beforeEach(() => { addUser("root", "superadmin"); addUser("sup", "superadmin"); audit.mockClear(); });
+
+  it("ninguém apaga o root, nem um superadmin", async () => {
+    expect((await req("DELETE", "/v1/users/root", as("sup"))).statusCode).toBe(403);
+    expect(db.users.root).toBeTruthy();
+    expect(audited("user.delete")[0]).toMatchObject({ target: "root", ok: false, details: { reason: "protected_root" } });
+  });
+  it("ninguém tira o papel do root nem edita a conta dele; só ele mesmo", async () => {
+    expect((await req("PATCH", "/v1/users/root", as("sup"), { password: "outra1234" })).statusCode).toBe(403);
+    expect((await req("PATCH", "/v1/users/root", as("root"), { role: "admin" })).statusCode).toBe(403);
+    expect((await req("PATCH", "/v1/users/root", as("root"), { email: "r@x.com" })).statusCode).toBe(200);
+  });
+  it("ninguém apaga a própria conta", async () => {
+    expect((await req("DELETE", "/v1/users/sup", as("sup"))).statusCode).toBe(403);
+    expect(db.users.sup).toBeTruthy();
+  });
+});

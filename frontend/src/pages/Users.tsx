@@ -19,7 +19,9 @@ export function UsersPage() {
 
   const isSuper = me?.role === 'superadmin'
   // só superadmin mexe em superadmin (o backend também barra)
-  const canManage = (u: User) => isSuper || u.role !== 'superadmin'
+  // root (do seed) é protegido: só ele se edita, ninguém apaga; ninguém apaga a si mesmo
+  const isRoot = (u: User) => u.username === ROOT
+  const canManage = (u: User) => (isRoot(u) ? me?.username === ROOT : isSuper || u.role !== 'superadmin')
 
   const needle = q.trim().toLowerCase()
   const list = (users.data?.data ?? [])
@@ -28,7 +30,7 @@ export function UsersPage() {
 
   const actionsFor = (u: User): RowAction[] => [
     { label: 'Editar', onSelect: () => setEditing(u), disabled: !canManage(u) },
-    { label: 'Apagar', danger: true, onSelect: () => setRemoving(u), disabled: !canManage(u) || u.username === me?.username },
+    { label: 'Apagar', danger: true, onSelect: () => setRemoving(u), disabled: !canManage(u) || isRoot(u) || u.username === me?.username },
   ]
 
   async function remove() {
@@ -117,6 +119,8 @@ function UserRow({ user: u, isMe, locked, actions }: { user: User; isMe: boolean
   )
 }
 
+const ROOT = 'root'
+
 function UserDialog({ target, isSuper, onClose, onSaved }: { target: User | 'new' | null; isSuper: boolean; onClose: () => void; onSaved: (msg: string) => void }) {
   const isNew = target === 'new'
   const u = isNew ? null : target
@@ -132,7 +136,7 @@ function UserDialog({ target, isSuper, onClose, onSaved }: { target: User | 'new
     const body: Record<string, string> = {}
     if (isNew) body.username = val('username')
     if (val('password')) body.password = String(f.get('password'))
-    body.role = val('role')
+    if (f.has('role')) body.role = val('role') // root: papel travado (select desabilitado não vai no form)
     if (val('email') || !isNew) body.email = val('email')
     if (val('root_path') || !isNew) body.root_path = val('root_path')
     // edição: campos vazios que já estavam vazios não vão; a API não aceita string vazia
@@ -172,9 +176,9 @@ function UserDialog({ target, isSuper, onClose, onSaved }: { target: User | 'new
         <Field label={isNew ? 'Senha' : 'Nova senha'} error={errors.password} hint={isNew ? 'Pelo menos 6 caracteres.' : 'Deixe vazio para manter a atual.'}>
           {(x) => <Input id={x.id} aria-describedby={x.describedBy} aria-invalid={x.invalid} name="password" type="password" minLength={6} required={isNew} autoComplete="new-password" />}
         </Field>
-        <Field label="Papel" error={errors.role} hint={isSuper ? undefined : 'Só um superadmin cria outro superadmin.'}>
+        <Field label="Papel" error={errors.role} hint={u?.username === ROOT ? 'A conta root é sempre superadmin.' : isSuper ? undefined : 'Só um superadmin cria outro superadmin.'}>
           {(x) => (
-            <Select id={x.id} aria-describedby={x.describedBy} aria-invalid={x.invalid} name="role" defaultValue={u?.role ?? 'user'}>
+            <Select id={x.id} aria-describedby={x.describedBy} aria-invalid={x.invalid} name="role" defaultValue={u?.role ?? 'user'} disabled={u?.username === ROOT}>
               <option value="user">Usuário: só faz upload</option>
               <option value="admin">Admin: upload e painel</option>
               {isSuper && <option value="superadmin">Superadmin: tudo</option>}

@@ -5,6 +5,11 @@ import { prisma } from "../../prisma/client.js";
 import { publishEvent } from "../../utils/events/index.js";
 import { auditReq, diff } from "../../services/v1/audit/request.js";
 
+// A conta root (criada pelo seed) é a chave de recuperação: ninguém apaga, ninguém tira o papel, só ela se edita.
+const ROOT_USERNAME = "root";
+const ROOT_PROTECTED = { error: "A conta root é protegida: não pode ser apagada nem perder o papel, e só ela mesma se edita." };
+const SELF_DELETE = { error: "Você não pode apagar a própria conta." };
+
 // só superadmin cria, promove, edita ou remove superadmin
 const forbidsSuperadmin = (actor, ...roles) => actor.role !== 'superadmin' && roles.includes('superadmin');
 const SUPERADMIN_ONLY = { error: "Only a superadmin can manage superadmin users." };
@@ -132,6 +137,10 @@ export async function updateUser(req, res) {
     if (!existingUser) {
         return res.status(404).send({ error: "User not found." });
     }
+    if (username === ROOT_USERNAME && (req.user.username !== ROOT_USERNAME || (role !== undefined && role !== existingUser.role))) {
+        auditReq(req, 'user.update', { target: username, ok: false, details: { reason: 'protected_root' } });
+        return res.status(403).send(ROOT_PROTECTED);
+    }
     if (forbidsSuperadmin(req.user, existingUser.role, role)) {
         auditReq(req, 'user.update', { target: username, ok: false, details: { reason: 'forbidden_superadmin' } });
         return res.status(403).send(SUPERADMIN_ONLY);
@@ -182,6 +191,14 @@ export async function deleteUser(req, res) {
     const user = await prisma.user.findUnique({ where: { username } });
     if (!user) {
         return res.status(200).send({ message: "User does not exist." });
+    }
+    if (username === ROOT_USERNAME) {
+        auditReq(req, 'user.delete', { target: username, ok: false, details: { reason: 'protected_root' } });
+        return res.status(403).send(ROOT_PROTECTED);
+    }
+    if (username === req.user.username) {
+        auditReq(req, 'user.delete', { target: username, ok: false, details: { reason: 'self_delete' } });
+        return res.status(403).send(SELF_DELETE);
     }
     if (forbidsSuperadmin(req.user, user.role)) {
         auditReq(req, 'user.delete', { target: username, ok: false, details: { reason: 'forbidden_superadmin' } });
