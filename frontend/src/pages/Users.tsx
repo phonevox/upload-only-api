@@ -2,7 +2,7 @@ import { useState, type FormEvent } from 'react'
 import { api, ApiError, errorText, type Role, type User } from '../api'
 import { useAuth } from '../auth'
 import { useResource } from '../useResource'
-import { ActionSheet, Badge, DesktopOnly, Button, ConfirmDialog, Dialog, Empty, ErrorState, Fab, Field, Input, PageHeader, PullToRefresh, RefreshButton, RowMenu, Select, Skeleton, useLongPress, useToast, type RowAction } from '../ui/ui'
+import { Badge, DesktopOnly, Button, ConfirmDialog, Dialog, Empty, ErrorState, Fab, Field, Input, PageHeader, PullToRefresh, RefreshButton, RowMenu, Select, Skeleton, useToast, type RowAction } from '../ui/ui'
 import { IconFolder, IconMail, IconPlus, IconShield } from '../ui/icons'
 
 const ROLE_LABEL: Record<Role, string> = { user: 'Usuário', admin: 'Admin', superadmin: 'Superadmin' }
@@ -15,7 +15,6 @@ export function UsersPage() {
   const [q, setQ] = useState('')
   const [editing, setEditing] = useState<User | 'new' | null>(null)
   const [removing, setRemoving] = useState<User | null>(null)
-  const [sheetFor, setSheetFor] = useState<User | null>(null)
   const [removePending, setRemovePending] = useState(false)
 
   const isSuper = me?.role === 'superadmin'
@@ -71,13 +70,12 @@ export function UsersPage() {
       ) : (
         <ul className="[&>li:nth-child(even)]:bg-surface-2 [&>li:nth-child(odd)]:bg-surface">
           {list.map((u) => (
-            <UserRow key={u.id} user={u} isMe={u.username === me?.username} locked={!canManage(u)} actions={actionsFor(u)} onEdit={() => setEditing(u)} onLongPress={() => setSheetFor(u)} />
+            <UserRow key={u.id} user={u} isMe={u.username === me?.username} locked={!canManage(u)} actions={actionsFor(u)} />
           ))}
         </ul>
       )}
 
       <Fab label="Novo usuário" onClick={() => setEditing('new')} />
-      <ActionSheet open={!!sheetFor} title={sheetFor?.username ?? ''} actions={sheetFor ? actionsFor(sheetFor) : []} onClose={() => setSheetFor(null)} />
       <UserDialog
         target={editing}
         isSuper={isSuper}
@@ -95,16 +93,13 @@ export function UsersPage() {
   )
 }
 
-function UserRow({ user: u, isMe, locked, actions, onEdit, onLongPress }: { user: User; isMe: boolean; locked: boolean; actions: RowAction[]; onEdit: () => void; onLongPress: () => void }) {
-  const press = useLongPress(onLongPress, () => !locked && onEdit())
+// A linha não é clicável: as ações ficam só nos três pontinhos.
+function UserRow({ user: u, isMe, locked, actions }: { user: User; isMe: boolean; locked: boolean; actions: RowAction[] }) {
   return (
-    <li className="flex items-center gap-2 pr-2 hover:bg-row-hover">
-      <button
-        type="button"
-        {...press}
-        disabled={locked}
+    <li className="flex items-center gap-2 pr-2">
+      <div
         aria-description={locked ? 'Só um superadmin pode alterar esta conta.' : undefined}
-        className="flex min-w-0 flex-1 flex-col gap-1 px-4 py-3 text-left select-none [-webkit-touch-callout:none] disabled:cursor-default sm:flex-row sm:items-center sm:gap-4"
+        className="flex min-w-0 flex-1 flex-col gap-1 px-4 py-3 sm:flex-row sm:items-center sm:gap-4"
       >
         <span className="flex min-w-0 items-center gap-2 sm:w-56 sm:flex-none">
           {/* ">" marca a sua conta; a coluna existe em todas as linhas para os nomes ficarem alinhados */}
@@ -117,8 +112,8 @@ function UserRow({ user: u, isMe, locked, actions, onEdit, onLongPress }: { user
           {u.email && <span className="flex min-w-0 items-center gap-1.5"><IconMail className="size-3.5 shrink-0" aria-label="Email" /><span className="truncate">{u.email}</span></span>}
           {u.root_path && <span className="flex min-w-0 items-center gap-1.5"><IconFolder className="size-3.5 shrink-0" aria-label="Pasta raiz" /><span className="truncate font-mono text-xs">{u.root_path}</span></span>}
         </span>
-      </button>
-      <span className="hidden sm:block"><RowMenu label={`Opções de ${u.username}`} actions={actions} /></span>
+      </div>
+      <RowMenu label={`Opções de ${u.username}`} actions={actions} />
     </li>
   )
 }
