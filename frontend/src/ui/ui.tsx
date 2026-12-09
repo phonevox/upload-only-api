@@ -1,4 +1,4 @@
-import { createContext, useCallback, useContext, useEffect, useId, useRef, useState, type ReactNode, type ButtonHTMLAttributes, type InputHTMLAttributes, type SelectHTMLAttributes } from 'react'
+import { Children, createContext, Fragment, useCallback, useContext, useEffect, useId, useRef, useState, type ReactNode, type ButtonHTMLAttributes, type InputHTMLAttributes, type SelectHTMLAttributes } from 'react'
 import { IconArrowDown, IconPlus, IconRefresh } from './icons'
 
 const cx = (...c: (string | false | null | undefined)[]) => c.filter(Boolean).join(' ')
@@ -154,6 +154,18 @@ export function HoverTip({ text, children, className }: { text?: string; childre
         </span>
       )}
     </div>
+  )
+}
+
+/** Separador entre as partes de uma linha de resumo: "status // resultado // quando". O leitor de tela pula. */
+export const Sep = () => <span aria-hidden="true" className="text-muted/60">//</span>
+/** Linha com partes separadas por //, alinhadas pela base do texto (selos são menores). */
+export function Parts({ children }: { children: ReactNode }) {
+  const items = Children.toArray(children).filter(Boolean)
+  return (
+    <span className="inline-flex flex-wrap items-baseline gap-2">
+      {items.map((c, i) => <Fragment key={i}>{i > 0 && <Sep />}{c}</Fragment>)}
+    </span>
   )
 }
 

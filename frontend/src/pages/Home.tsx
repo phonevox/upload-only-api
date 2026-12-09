@@ -7,14 +7,11 @@ import { describeCron } from '../cron'
 import { formatDateTime, formatRelative, plural } from '../format'
 import { href } from '../router'
 import { useInterval, useResource } from '../useResource'
-import { ErrorState, PageHeader, Skeleton } from '../ui/ui'
+import { ErrorState, PageHeader, Parts, Skeleton } from '../ui/ui'
 import { RunsTable, StatusBadge } from './runs'
 import { ActionChip, who } from './Audit'
 
 const link = 'link'
-
-/** Separador entre as partes de uma linha (status // resultado // quando). */
-const Sep = () => <span aria-hidden="true" className="text-muted/60">//</span>
 
 const Row = ({ k, children }: { k: string; children: ReactNode }) => (
   <tr>
@@ -43,32 +40,38 @@ function Summary({ s, c }: { s: RotatorStatus; c: RotatorConfig | undefined }) {
       <table className="zebra">
         <tbody>
           <Row k="workers">
-            <b className={online ? 'text-success' : 'text-danger'}>{online ? plural(online, 'online', 'online') : 'nenhum online'}</b>
-            {online > 0 && <span className="ml-3 text-muted">{real === 0 ? 'simulação: nada é apagado' : real === online ? '' : 'misto: alguns só simulam'}</span>}
+            <Parts>
+              <b className={online ? 'text-success' : 'text-danger'}>{online ? plural(online, 'online', 'online') : 'nenhum online'}</b>
+              {online > 0 && real < online && <span className="text-muted">{real === 0 ? 'simulação: nada é apagado' : 'misto: alguns só simulam'}</span>}
+            </Parts>
           </Row>
           <Row k="agendamento">
-            {!c ? '—' : c.schedulerEnabled ? describeCron(c.cronSchedule) : <span className="text-muted">desligado, só manual</span>}{' '}
-            <a className={link} href={href('/config/retencao')}>alterar →</a>
+            <Parts>
+              {!c ? '—' : c.schedulerEnabled ? describeCron(c.cronSchedule) : <span className="text-muted">desligado, só manual</span>}
+              <a className={link} href={href('/config/retencao')}>alterar →</a>
+            </Parts>
           </Row>
-          <Row k="retenção">{c ? `${plural(c.rotatePeriodDays, 'dia', 'dias')} · ${folders(c)}` : '—'}</Row>
+          <Row k="retenção">{c ? <Parts>{plural(c.rotatePeriodDays, 'dia', 'dias')}{folders(c)}</Parts> : '—'}</Row>
           <Row k="agora">
             {s.running ? (
               <a className={link} href={href(`/runs/${s.running.id}`)}>rodando, começou {formatRelative(s.running.startedAt)} →</a>
             ) : (
-              <span className="text-muted">parado{s.queued.length > 0 && ` · ${plural(s.queued.length, 'na fila', 'na fila')}`}</span>
+              <Parts><span className="text-muted">parado</span>{s.queued.length > 0 && <span className="text-muted">{plural(s.queued.length, 'na fila', 'na fila')}</span>}</Parts>
             )}
           </Row>
           <Row k="última execução">
             {s.lastRun ? (
-              <span className="inline-flex flex-wrap items-baseline gap-2">
+              <Parts>
                 {/* status, resultado e, à direita, quando (link) */}
                 <StatusBadge status={s.lastRun.status} />
-                {lastRunText(s.lastRun) && <Sep />}
-                {lastRunText(s.lastRun) && <span className="text-muted">{lastRunText(s.lastRun)}</span>}
-                {s.lastRun.failureCount > 0 && <span className="text-danger">· {plural(s.lastRun.failureCount, 'falha', 'falhas')}</span>}
-                <Sep />
+                {(lastRunText(s.lastRun) || s.lastRun.failureCount > 0) && (
+                  <span>
+                    <span className="text-muted">{lastRunText(s.lastRun)}</span>
+                    {s.lastRun.failureCount > 0 && <span className="text-danger">{lastRunText(s.lastRun) ? ' · ' : ''}{plural(s.lastRun.failureCount, 'falha', 'falhas')}</span>}
+                  </span>
+                )}
                 <a className={link} href={href(`/runs/${s.lastRun.id}`)} title={formatDateTime(s.lastRun.queuedAt)}>{formatRelative(s.lastRun.queuedAt)}</a>
-              </span>
+              </Parts>
             ) : (
               <span className="text-muted">nenhuma ainda</span>
             )}

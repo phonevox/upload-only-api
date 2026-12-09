@@ -6,7 +6,7 @@ import { formatDateTime, formatRelative, plural } from '../format'
 import { href } from '../router'
 import { useInterval, useResource } from '../useResource'
 import { describeCron } from '../cron'
-import { Alert, Badge, Button, Card, Checkbox, Dialog, Empty, ErrorState, PageHeader, PullToRefresh, RefreshButton, Skeleton, useToast } from '../ui/ui'
+import { Alert, Badge, Button, Card, Checkbox, Dialog, Empty, ErrorState, PageHeader, PullToRefresh, RefreshButton, Skeleton, useToast, Parts } from '../ui/ui'
 import { IconPlay } from '../ui/icons'
 import { DryRunBadge, RunsTable, sourceLabel, StatusBadge } from './runs'
 
@@ -103,8 +103,10 @@ function StatusPanel({ s }: { s: RotatorStatus }) {
             <tr>
               <td className="w-48 text-muted">workers online</td>
               <td>
-                <b className={online ? 'text-success' : 'text-danger'}>{online}</b>
-                {online > 0 && <span className="ml-3 text-muted" title={s.workers.map((w) => w.id).join('\n')}>{s.workers.map((w) => w.id).join(', ')}</span>}
+                <Parts>
+                  <b className={online ? 'text-success' : 'text-danger'}>{online}</b>
+                  {online > 0 && <span className="text-muted" title={s.workers.map((w) => w.id).join('\n')}>{s.workers.map((w) => w.id).join(', ')}</span>}
+                </Parts>
               </td>
             </tr>
             <tr>
@@ -112,47 +114,50 @@ function StatusPanel({ s }: { s: RotatorStatus }) {
               <td>
                 {/* só a simulação se destaca; apagar de verdade é o esperado */}
                 {online === 0 ? '—' : realDelete.length === 0 ? (
-                  <><Badge tone="warning">Simulação</Badge><span className="ml-3 text-muted">O ROTATOR_DRY_RUN está ligado, então nada é apagado.</span></>
+                  <Parts><Badge tone="warning">Simulação</Badge><span className="text-muted">O ROTATOR_DRY_RUN está ligado, então nada é apagado.</span></Parts>
                 ) : realDelete.length === online ? 'normal' : (
-                  <><Badge tone="warning">Misto</Badge><span className="ml-3 text-muted">{plural(online - realDelete.length, 'worker só simula', 'workers só simulam')}; os outros apagam de verdade.</span></>
+                  <Parts><Badge tone="warning">Misto</Badge><span className="text-muted">{plural(online - realDelete.length, 'worker só simula', 'workers só simulam')}; os outros apagam de verdade.</span></Parts>
                 )}
               </td>
             </tr>
             <tr>
               <td className="text-muted">agendamento</td>
               <td>
-                <span title={schedules[0] ?? undefined}>{online === 0 ? '—' : schedules.length === 1 ? (schedules[0] ? describeCron(schedules[0]) : 'desligado') : 'sincronizando…'}</span>{' '}
-                <a className={link} href={href('/config/retencao')}>alterar →</a>
+                <Parts>
+                  <span title={schedules[0] ?? undefined}>{online === 0 ? '—' : schedules.length === 1 ? (schedules[0] ? describeCron(schedules[0]) : 'desligado') : 'sincronizando…'}</span>
+                  <a className={link} href={href('/config/retencao')}>alterar →</a>
+                </Parts>
               </td>
             </tr>
             {s.running && (
               <tr>
                 <td className="text-muted">agora</td>
                 <td role="status">
-                  <span className="inline-flex flex-wrap items-baseline gap-2">
-                    <span className="bg-accent px-1.5 text-xs font-bold text-accent-ink uppercase">Rodando<span className="animate-pulse">_</span></span>
-                    <DryRunBadge run={s.running} />
+                  <Parts>
+                    <span className="inline-flex items-baseline gap-2">
+                      <DryRunBadge run={s.running} />
+                      <span className="bg-accent px-1.5 text-xs font-bold text-accent-ink uppercase">Rodando<span className="animate-pulse">_</span></span>
+                    </span>
                     <a className={link} href={href(`/runs/${s.running.id}`)}>{sourceLabel(s.running.source).toLowerCase()}, começou {formatRelative(s.running.startedAt)} →</a>
                     <span className="text-muted">em {s.running.workerId}</span>
-                  </span>
+                  </Parts>
                 </td>
               </tr>
             )}
             {s.queued.map((q) => (
               <tr key={q.id}>
                 <td className="text-muted">na fila</td>
-                <td><span className="flex flex-wrap items-center gap-2"><StatusBadge status="queued" /> {sourceLabel(q.source).toLowerCase()}, desde {formatRelative(q.queuedAt)}</span></td>
+                <td><Parts><StatusBadge status="queued" /><span>{sourceLabel(q.source).toLowerCase()}, desde {formatRelative(q.queuedAt)}</span></Parts></td>
               </tr>
             ))}
             {s.lastRun && !s.running && (
               <tr>
                 <td className="text-muted">última execução</td>
                 <td>
-                  <span className="inline-flex flex-wrap items-baseline gap-2">
+                  <Parts>
                     <StatusBadge status={s.lastRun.status} />
-                    <span aria-hidden="true" className="text-muted/60">//</span>
                     <a className={link} href={href(`/runs/${s.lastRun.id}`)}>{formatDateTime(s.lastRun.finishedAt ?? s.lastRun.queuedAt)}</a>
-                  </span>
+                  </Parts>
                 </td>
               </tr>
             )}
