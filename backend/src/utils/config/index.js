@@ -2,11 +2,14 @@ import Fastify from 'fastify'
 import cors from '@fastify/cors'
 import helmet from '@fastify/helmet'
 import { logging } from '../logging/index.js'
+import { trustProxyFrom } from './trust-proxy.js'
 
 // initialization
 const fastify = Fastify({
     logger: false,
-    bodyLimit: parseInt(process.env.FASTIFY_BODY_LIMIT_MB || 500) * 1024 * 1024
+    bodyLimit: parseInt(process.env.FASTIFY_BODY_LIMIT_MB || 500) * 1024 * 1024,
+    // IP real do cliente atrás do nginx do painel (auditoria): ver trust-proxy.js
+    trustProxy: trustProxyFrom(),
 })
 
 // cors
