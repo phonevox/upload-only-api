@@ -14,10 +14,9 @@ const STATUS: Record<RunStatus, { label: string; tone: 'neutral' | 'accent' | 's
 
 export const StatusBadge = ({ status }: { status: RunStatus }) => <Badge tone={STATUS[status].tone}>{STATUS[status].label}</Badge>
 
-/** Dry-run efetivo (decidido pelo worker). Antes de começar, só existe o pedido. */
+/** Só a simulação ganha selo: apagar de verdade é o normal. Antes de começar, só existe o pedido. */
 export function DryRunBadge({ run }: { run: RunSummary }) {
   if (run.dryRun === true) return <Badge tone="warning">Simulação</Badge>
-  if (run.dryRun === false) return <Badge tone="danger">Exclusão real</Badge>
   return run.requestedDryRun ? <Badge>Simulação pedida</Badge> : null
 }
 

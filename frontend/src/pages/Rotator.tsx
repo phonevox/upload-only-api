@@ -110,8 +110,12 @@ function StatusPanel({ s }: { s: RotatorStatus }) {
             <tr>
               <td className="text-muted">modo</td>
               <td>
-                {online === 0 ? '—' : realDelete.length === 0 ? <Badge tone="warning">Simulação</Badge> : <b className="text-danger uppercase">{realDelete.length === online ? 'Exclusão real' : 'Misto'}</b>}
-                <span className="ml-3 text-muted">{realDelete.length === 0 ? 'O ROTATOR_DRY_RUN está ligado, então nada é apagado.' : `${plural(realDelete.length, 'worker apaga', 'workers apagam')} de verdade.`}</span>
+                {/* só a simulação se destaca; apagar de verdade é o esperado */}
+                {online === 0 ? '—' : realDelete.length === 0 ? (
+                  <><Badge tone="warning">Simulação</Badge><span className="ml-3 text-muted">O ROTATOR_DRY_RUN está ligado, então nada é apagado.</span></>
+                ) : realDelete.length === online ? 'normal' : (
+                  <><Badge tone="warning">Misto</Badge><span className="ml-3 text-muted">{plural(online - realDelete.length, 'worker só simula', 'workers só simulam')}; os outros apagam de verdade.</span></>
+                )}
               </td>
             </tr>
             <tr>

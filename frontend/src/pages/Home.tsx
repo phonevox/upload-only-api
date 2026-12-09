@@ -41,7 +41,7 @@ function Summary({ s, c }: { s: RotatorStatus; c: RotatorConfig | undefined }) {
         <tbody>
           <Row k="workers">
             <b className={online ? 'text-success' : 'text-danger'}>{online ? plural(online, 'online', 'online') : 'nenhum online'}</b>
-            {online > 0 && <span className="ml-3 text-muted">{real === 0 ? 'simulação: nada é apagado' : real === online ? 'exclusão real' : 'misto'}</span>}
+            {online > 0 && <span className="ml-3 text-muted">{real === 0 ? 'simulação: nada é apagado' : real === online ? '' : 'misto: alguns só simulam'}</span>}
           </Row>
           <Row k="agendamento">
             {!c ? '—' : c.schedulerEnabled ? describeCron(c.cronSchedule) : <span className="text-muted">desligado, só manual</span>}{' '}
