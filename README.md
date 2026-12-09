@@ -83,6 +83,25 @@ Cada central de cliente pode ter uma conta de serviço própria, criada no paine
 
 Revogar bloqueia a central sem apagar a conta, e reativar devolve o mesmo token. As centrais configuradas antes disso, com conta de usuário, continuam funcionando como sempre.
 
+### Permissões
+
+Cada pessoa tem uma lista de permissões, marcada em caixas no formulário de usuário. Os papéis viram atalhos que marcam as caixas de um jeito pronto; mexer numa caixa deixa a pessoa como "personalizado".
+
+| Grupo | Permissão | O que libera |
+|---|---|---|
+| API | `upload` | enviar arquivos com login de pessoa |
+| API | `download` | reservada, ainda não faz nada |
+| Painel | `panel.view` | entrar no painel e ver rotator, retenção e centrais |
+| Painel | `panel.audit` | ver a auditoria |
+| Painel | `panel.operate` | rodar o rotator e mexer nas centrais |
+| Painel | `panel.configure` | mudar a retenção |
+| Usuários | `users.list`, `users.create`, `users.edit`, `users.delete` | ver, criar, editar e apagar pessoas |
+
+- **Atalhos:** Usuário tem só `upload`. Admin tem tudo menos `download`. Superadmin tem tudo e é o único que mexe em outro superadmin.
+- **Regras:** ninguém concede uma permissão que não tem, ninguém mexe em quem tem alguma permissão que ele não tem, e ninguém muda as próprias permissões. Operar, configurar e ver auditoria puxam junto "ver o painel"; criar, editar e apagar usuários puxam junto "listar".
+- **Migração:** nenhuma conta é reescrita. Enquanto ninguém mexer nas caixas de uma pessoa, ela segue o atalho do papel que já tinha, então as centrais antigas que entram como pessoa continuam enviando.
+- Permissão nova vale na próxima requisição, sem precisar logar de novo. Toda mudança aparece na auditoria como diff.
+
 ### Auditoria
 
 Tudo o que acontece fica registrado na tabela `AuditEvent` e aparece na aba `#/auditoria` do painel (só admin e superadmin):
