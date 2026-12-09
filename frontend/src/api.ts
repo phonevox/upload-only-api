@@ -34,7 +34,7 @@ const STATUS_MESSAGES: Record<number, string> = {
   409: 'Alguém mudou isso antes de você; atualize e tente de novo.',
 }
 
-/** Disparado em 401: o app volta para o login. */
+/** Disparado em 401: o app volta para o login. `detail.expired`: a sessão do painel venceu. */
 export const UNAUTHORIZED_EVENT = 'panel:unauthorized'
 
 export async function api<T>(path: string, init: RequestInit & { json?: unknown } = {}): Promise<T> {
@@ -56,7 +56,7 @@ export async function api<T>(path: string, init: RequestInit & { json?: unknown 
   const body = await res.json().catch(() => null)
   if (res.ok) return body as T
 
-  if (res.status === 401 && token) window.dispatchEvent(new Event(UNAUTHORIZED_EVENT))
+  if (res.status === 401 && token) window.dispatchEvent(new CustomEvent(UNAUTHORIZED_EVENT, { detail: { expired: body?.code === 'session_expired' } }))
   const raw = body?.error ?? body?.message
   if (raw && typeof raw === 'object') {
     const fields = fieldErrors(raw as ZodFormatted)

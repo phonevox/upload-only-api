@@ -126,25 +126,48 @@ export function Alert({ tone = 'warning', children }: { tone?: 'warning' | 'dang
 }
 
 // ---------- Avisos (toasts) ----------
-type Toast = { id: number; text: string; tone: 'success' | 'danger' }
-const ToastCtx = createContext<(text: string, tone?: Toast['tone']) => void>(() => {})
+type ToastTone = 'success' | 'danger' | 'warning'
+type Toast = { id: number; text: string; tone: ToastTone; detail?: string }
+const ToastCtx = createContext<(text: string, tone?: ToastTone, detail?: string) => void>(() => {})
 export const useToast = () => useContext(ToastCtx)
 
+// cor do tom em três intensidades: fundo tingido, contorno e texto
+const TOAST_TONE: Record<ToastTone, { mark: string; cls: string }> = {
+  success: { mark: '✓', cls: 'text-success [--t:var(--color-success)]' },
+  warning: { mark: '!', cls: 'text-warning-ink [--t:var(--color-warning)]' },
+  danger: { mark: '×', cls: 'text-danger [--t:var(--color-danger)]' },
+}
+
+/** Toasts no canto superior direito: título em negrito e, se houver, uma linha de detalhe. Clique fecha. */
 export function ToastProvider({ children }: { children: ReactNode }) {
   const [toasts, setToasts] = useState<Toast[]>([])
-  const push = useCallback((text: string, tone: Toast['tone'] = 'success') => {
+  const close = useCallback((id: number) => setToasts((t) => t.filter((x) => x.id !== id)), [])
+  const push = useCallback((text: string, tone: ToastTone = 'success', detail?: string) => {
     const id = Date.now() + Math.random()
-    setToasts((t) => [...t, { id, text, tone }])
-    setTimeout(() => setToasts((t) => t.filter((x) => x.id !== id)), 5000)
-  }, [])
+    setToasts((t) => [...t, { id, text, tone, detail }])
+    setTimeout(() => close(id), tone === 'success' ? 4000 : 8000)
+  }, [close])
   return (
     <ToastCtx.Provider value={push}>
       {children}
-      <div role="status" aria-live="polite" className="pointer-events-none fixed inset-x-0 top-3 z-50 flex flex-col items-center gap-2 px-3">
+      <div role="status" aria-live="polite" className="pointer-events-none fixed top-3 right-3 z-50 flex w-[min(24rem,calc(100vw-1.5rem))] flex-col gap-2">
         {toasts.map((t) => (
-          <div key={t.id} className={cx('pointer-events-auto max-w-md px-3 py-2 text-sm font-bold [overflow-wrap:anywhere]', t.tone === 'success' ? 'bg-ink text-bg' : 'bg-danger text-bg')}>
-            {t.text}
-          </div>
+          <button
+            key={t.id}
+            type="button"
+            onClick={() => close(t.id)}
+            aria-label={`${t.text}${t.detail ? `. ${t.detail}` : ''}. Fechar`}
+            className={cx(
+              'pointer-events-auto flex animate-[toast-in_.18s_ease-out] items-start gap-3 border border-[color-mix(in_oklab,var(--t)_45%,transparent)] bg-[color-mix(in_oklab,var(--t)_14%,var(--color-bg))] px-3 py-2.5 text-left text-sm [overflow-wrap:anywhere]',
+              TOAST_TONE[t.tone].cls,
+            )}
+          >
+            <span aria-hidden="true" className="font-bold">{TOAST_TONE[t.tone].mark}</span>
+            <span className="min-w-0 flex-1">
+              <span className="block font-bold">{t.text}</span>
+              {t.detail && <span className="mt-0.5 block text-ink/80">{t.detail}</span>}
+            </span>
+          </button>
         ))}
       </div>
     </ToastCtx.Provider>
