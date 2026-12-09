@@ -8,8 +8,8 @@ type Variant = 'primary' | 'secondary' | 'ghost' | 'danger'
 // Flat mono: primário e perigo são blocos chapados (hover só sublinha); o resto é um [link] (hover = bloco "hover" sublinhado).
 const VARIANTS: Record<Variant, string> = {
   primary: 'bg-accent font-bold text-accent-ink',
-  secondary: 'text-link before:content-["["] after:content-["]"] hover:bg-hover hover:text-hover-ink',
-  ghost: 'text-link hover:bg-hover hover:text-hover-ink',
+  secondary: 'text-link before:content-["["] after:content-["]"] hover:bg-hover hover:text-hover-ink disabled:hover:bg-transparent disabled:hover:text-link',
+  ghost: 'text-link hover:bg-hover hover:text-hover-ink disabled:hover:bg-transparent disabled:hover:text-link',
   danger: 'bg-danger font-bold text-bg',
 }
 export function Button({ variant = 'secondary', pending, className, children, disabled, ...rest }: ButtonHTMLAttributes<HTMLButtonElement> & { variant?: Variant; pending?: boolean }) {
@@ -20,7 +20,7 @@ export function Button({ variant = 'secondary', pending, className, children, di
       disabled={disabled || pending}
       aria-busy={pending || undefined}
       className={cx(
-        'inline-flex min-h-9 items-center justify-center gap-1.5 px-2.5 text-sm hover:underline disabled:cursor-not-allowed disabled:opacity-50 disabled:hover:bg-transparent disabled:hover:no-underline',
+        'inline-flex min-h-9 items-center justify-center gap-1.5 px-2.5 text-sm hover:underline disabled:cursor-not-allowed disabled:opacity-50 disabled:hover:no-underline',
         VARIANTS[variant],
         className,
       )}
