@@ -127,10 +127,10 @@ function ConfigForm({ saved, onSaved }: { saved: RotatorConfig; onSaved: (c: Rot
       <Card title="Onde ficam os backups">
         <div className="flex flex-col gap-4">
           <div className="grid gap-4 sm:grid-cols-2">
-            <Field label="Pasta de clientes (ID no Drive)" error={err('clientsFolderId')} hint="Cada subpasta dela é uma empresa; sem esse ID, nada é limpo.">
+            <Field label="Pasta de clientes (ID no Drive)" error={err('clientsFolderId')} help="Cada subpasta dela é uma empresa. Sem esse ID, nada é limpo.">
               {(f) => <Input id={f.id} aria-describedby={f.describedBy} aria-invalid={f.invalid} value={d.clientsFolderId} onChange={(e) => set('clientsFolderId', e.target.value)} className="font-mono" spellCheck={false} autoComplete="off" />}
             </Field>
-            <Field label="Pasta de backup dentro de cada empresa" error={err('configurationFolderName')} hint="O nome exato, com as mesmas maiúsculas e minúsculas do Drive.">
+            <Field label="Pasta de backup dentro de cada empresa" error={err('configurationFolderName')} help="O nome exato, com as mesmas maiúsculas e minúsculas do Drive.">
               {(f) => <Input id={f.id} aria-describedby={f.describedBy} aria-invalid={f.invalid} value={d.configurationFolderName} onChange={(e) => set('configurationFolderName', e.target.value)} spellCheck={false} autoComplete="off" />}
             </Field>
           </div>
@@ -165,14 +165,14 @@ function ConfigForm({ saved, onSaved }: { saved: RotatorConfig; onSaved: (c: Rot
       {/* 2. quanto tempo */}
       <Card title="Retenção">
         <div className="flex flex-col gap-4">
-          <Field label="Dias" error={err('rotatePeriodDays')} hint="Backups mais velhos que isso são apagados na rotação.">
+          <Field label="Dias" error={err('rotatePeriodDays')} help="Backups mais velhos que isso são apagados na rotação.">
             {(f) => <Input id={f.id} aria-describedby={f.describedBy} aria-invalid={f.invalid} type="number" inputMode="numeric" min={1} value={d.rotatePeriodDays} onChange={(e) => set('rotatePeriodDays', e.target.value)} className="sm:max-w-32" />}
           </Field>
           <Checkbox
             checked={d.keepLastFile}
             onChange={(e) => set('keepLastFile', e.target.checked)}
             label="Sempre manter o backup mais recente de cada pasta"
-            hint={d.keepLastFile ? 'Mesmo que todos já tenham passado do prazo.' : 'Desmarcado, uma pasta em que tudo passou do prazo fica vazia.'}
+            help="Marcado, o mais recente fica mesmo que todos já tenham passado do prazo. Desmarcado, uma pasta em que tudo passou do prazo fica vazia."
           />
         </div>
       </Card>
@@ -184,7 +184,7 @@ function ConfigForm({ saved, onSaved }: { saved: RotatorConfig; onSaved: (c: Rot
             checked={d.schedulerEnabled}
             onChange={(e) => set('schedulerEnabled', e.target.checked)}
             label="Rotacionar automaticamente"
-            hint={d.schedulerEnabled ? 'Roda sozinho no horário abaixo.' : 'Desligado, só roda pelo botão “Executar agora”, na aba rotator.'}
+            help="Ligado, roda sozinho no horário abaixo. Desligado, só roda pelo botão “Executar agora”, na aba rotator."
           />
           {/* desligada a rotação automática, o horário não vale: fica travado (o valor salvo continua) */}
           <fieldset disabled={!d.schedulerEnabled} className="min-w-0 disabled:opacity-50">
@@ -197,7 +197,7 @@ function ConfigForm({ saved, onSaved }: { saved: RotatorConfig; onSaved: (c: Rot
       <details className="group" open={!!err('concurrency')}>
         <summary className="cursor-pointer text-sm font-bold"><span className="text-link">##</span> avançado</summary>
         <div className="mt-3">
-          <Field label="Pedidos ao Drive em paralelo" error={err('concurrency')} hint="Entre 1 e 20: mais deixa a rotação rápida, mas o Drive pode começar a recusar.">
+          <Field label="Pedidos ao Drive em paralelo" error={err('concurrency')} help="Entre 1 e 20. Mais deixa a rotação rápida, mas o Drive pode começar a recusar.">
             {(f) => <Input id={f.id} aria-describedby={f.describedBy} aria-invalid={f.invalid} type="number" inputMode="numeric" min={1} max={20} value={d.concurrency} onChange={(e) => set('concurrency', e.target.value)} className="sm:max-w-32" />}
           </Field>
         </div>

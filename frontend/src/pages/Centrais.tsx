@@ -229,7 +229,7 @@ function AccountForm({ account, onClose, onSaved }: { account: ServiceAccount | 
           {(f) => <Input id={f.id} aria-describedby={f.describedBy} aria-invalid={f.invalid} value={displayName} onChange={(e) => setDisplayName(e.target.value)} maxLength={100} placeholder="ex.: ACME Telecom" />}
         </Field>
         </div>
-        <Field label="Pasta no Drive" error={errors.root_path} hint="Os backups da central caem dentro dela.">
+        <Field label="Pasta no Drive" error={errors.root_path} help="Os backups da central caem dentro dela.">
           {(f) => <Input id={f.id} aria-describedby={f.describedBy} aria-invalid={f.invalid} value={rootPath} onChange={(e) => setRootPath(e.target.value)} placeholder="ex.: clientes/acmetelecom" className="font-mono" spellCheck={false} autoComplete="off" />}
         </Field>
         <Field label="Descrição (opcional)" error={errors.description}>

@@ -185,7 +185,7 @@ function RunDialog({ open, onClose, status, onQueued }: { open: boolean; onClose
       footer={<><Button onClick={onClose}>Cancelar</Button><Button variant={!dryRun && realDelete ? 'danger' : 'primary'} pending={pending} onClick={() => void submit()}>{dryRun ? 'Simular' : 'Executar'}</Button></>}
     >
       <div className="flex flex-col gap-3 text-sm">
-        <Checkbox checked={dryRun} onChange={(e) => setDryRun(e.target.checked)} label="Só simular" hint="Lista o que seria apagado, sem apagar nada." />
+        <Checkbox checked={dryRun} onChange={(e) => setDryRun(e.target.checked)} label="Só simular" help="Lista o que seria apagado, sem apagar nada." />
         {!dryRun && (realDelete
           ? <Alert tone="danger">Pelo menos um worker está com a exclusão real ligada, então os arquivos vencidos serão <b>apagados de vez</b> do Drive.</Alert>
           : <Alert>Todos os workers estão com o ROTATOR_DRY_RUN ligado, então nada será apagado de qualquer jeito.</Alert>)}

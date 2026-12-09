@@ -212,24 +212,25 @@ function UserDialog({ target, me, onClose, onSaved }: { target: User | 'new' | n
         {formError && <p role="alert" className="text-sm text-danger">{formError}</p>}
         <div className="grid gap-4 sm:grid-cols-2">
         {isNew && (
-          <Field label="Usuário" error={errors.username} hint="Letras, números, _ e -.">
+          <Field label="Usuário" error={errors.username} help="Letras, números, _ e -. Não dá para mudar depois.">
             {(x) => <Input id={x.id} aria-describedby={x.describedBy} aria-invalid={x.invalid} name="username" required pattern="[a-zA-Z0-9_\-]+" autoCapitalize="none" spellCheck={false} autoComplete="off" />}
           </Field>
         )}
-        <Field label={isNew ? 'Senha' : 'Nova senha'} error={errors.password} hint={isNew ? 'Pelo menos 6 caracteres.' : 'Deixe vazio para manter a atual.'}>
+        <Field label={isNew ? 'Senha' : 'Nova senha'} error={errors.password} help={isNew ? 'Pelo menos 6 caracteres.' : 'Pelo menos 6 caracteres. Deixe vazio para manter a atual.'}>
           {(x) => <Input id={x.id} aria-describedby={x.describedBy} aria-invalid={x.invalid} name="password" type="password" minLength={6} required={isNew} autoComplete="new-password" />}
         </Field>
         <Field label="Email (opcional)" error={errors.email}>
           {(x) => <Input id={x.id} aria-describedby={x.describedBy} aria-invalid={x.invalid} name="email" type="email" defaultValue={u?.email ?? ''} autoComplete="off" />}
         </Field>
-        <Field label="Pasta raiz no Drive (opcional)" error={errors.root_path} hint="Os uploads dessa conta ficam dentro dessa pasta, por exemplo /clientes/acme.">
-          {(x) => <Input id={x.id} aria-describedby={x.describedBy} aria-invalid={x.invalid} name="root_path" defaultValue={u?.root_path ?? ''} className="font-mono" spellCheck={false} autoComplete="off" />}
+        <Field label="Pasta raiz no Drive (opcional)" error={errors.root_path} help="Os uploads dessa conta ficam dentro dessa pasta.">
+          {(x) => <Input id={x.id} aria-describedby={x.describedBy} aria-invalid={x.invalid} name="root_path" defaultValue={u?.root_path ?? ''} placeholder="ex.: clientes/acme" className="font-mono" spellCheck={false} autoComplete="off" />}
         </Field>
         </div>
         <Field
           label="Permissões"
           error={errors.role ?? errors.permissions}
-          hint={u?.username === ROOT ? 'A conta root é sempre superadmin.' : isSelf ? 'Você não muda as próprias permissões.' : 'O atalho marca as caixas de um jeito pronto; mexer numa caixa vira personalizado.'}
+          help="O atalho marca as caixas de um jeito pronto; mexer numa caixa vira personalizado."
+          hint={u?.username === ROOT ? 'A conta root é sempre superadmin.' : isSelf ? 'Você não muda as próprias permissões.' : undefined}
         >
           {(x) => (
             <Select id={x.id} aria-describedby={x.describedBy} aria-invalid={x.invalid} value={choice} onChange={(e) => pick(e.target.value as Choice)} disabled={isSelf || u?.username === ROOT}>
