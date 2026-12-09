@@ -10,12 +10,14 @@ import { UsersPage } from './pages/Users'
 import { AppearancePage } from './pages/Appearance'
 import { AboutPage } from './pages/About'
 import { HomePage } from './pages/Home'
+import { CentraisPage } from './pages/Centrais'
 
 const NAV = [
   { path: '/', label: 'index', match: (r: string[]) => r.length === 0 },
   { path: '/rotator', label: 'rotator', match: (r: string[]) => r[0] === 'rotator' || r[0] === 'runs' },
   { path: '/config', label: 'config', match: (r: string[]) => r[0] === 'config' },
   { path: '/users', label: 'usuários', match: (r: string[]) => r[0] === 'users' },
+  { path: '/centrais', label: 'centrais', match: (r: string[]) => r[0] === 'centrais' },
   { path: '/aparencia', label: 'aparência', match: (r: string[]) => r[0] === 'aparencia' },
   { path: '/sobre', label: 'sobre', match: (r: string[]) => r[0] === 'sobre' },
 ]
@@ -46,6 +48,7 @@ export function App() {
   else if (route[0] === 'runs' && route[1]) page = <RunPage id={route[1]} />
   else if (route[0] === 'config') page = <ConfigPage />
   else if (route[0] === 'users') page = <UsersPage />
+  else if (route[0] === 'centrais') page = <CentraisPage />
   else if (route[0] === 'aparencia') page = <AppearancePage />
   else if (route[0] === 'sobre') page = <AboutPage />
   else page = <Empty title="Página não encontrada" action={<a className="link" href={href('/')}>[ir para o início]</a>} />

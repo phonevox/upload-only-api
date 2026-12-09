@@ -84,6 +84,19 @@ export interface RotatorConfig {
   concurrency: number
 }
 
+/** Conta de serviço (uma central): o token só aparece ao criar ou gerar um novo. */
+export interface ServiceAccount {
+  id: number
+  name: string
+  root_path: string
+  description: string | null
+  tokenPrefix: string
+  createdAt: string
+  createdBy: string
+  lastUsedAt: string | null
+  revokedAt: string | null
+}
+
 export type RunStatus = 'queued' | 'running' | 'completed' | 'failed' | 'interrupted'
 export interface RunSummary {
   id: string
