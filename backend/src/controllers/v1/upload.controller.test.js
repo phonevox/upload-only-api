@@ -309,3 +309,25 @@ describe("auditoria de upload", () => {
     expect(audited("upload")[0]).toMatchObject({ actor: "svc:123-456-acme", ok: false, details: { error: "drive caiu" } });
   });
 });
+
+describe("auditoria de upload: revisão final", () => {
+  beforeEach(() => audit.mockClear());
+  const body = (fields) => buildMultipart([...fields, { type: "file", name: "file", filename: "b.tgz", value: "x" }]);
+  const post = (headers, p) => app.inject({ method: "POST", url: "/v1/upload", headers: { ...headers, "content-type": p.contentType }, payload: p.body });
+
+  it("login de pessoa recusado (token velho) grava falha sem ator", async () => {
+    prisma.user.findUnique.mockResolvedValueOnce(null);
+    const res = await post({ authorization: `Bearer ${jwt.sign({ username: "central", role: "user" }, JWT_SECRET)}` }, body([{ type: "field", name: "path", value: "/c" }]));
+    expect(res.statusCode).toBe(401);
+    expect(audited("upload")[0]).toMatchObject({ actor: null, ok: false, details: { reason: "invalid_token" } });
+  });
+  it("sem token grava falha", async () => {
+    await post({}, body([{ type: "field", name: "path", value: "/c" }]));
+    expect(audited("upload")[0]).toMatchObject({ actor: null, ok: false, details: { reason: "no_token" } });
+  });
+  it("upload sem path grava falha com o ator", async () => {
+    const res = await post({ authorization: `Bearer ${SVC.token}` }, body([]));
+    expect(res.statusCode).toBe(400);
+    expect(audited("upload")[0]).toMatchObject({ actor: "svc:123-456-acme", ok: false, details: { reason: "missing_path", filename: "b.tgz" } });
+  });
+});

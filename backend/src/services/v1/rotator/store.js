@@ -1,6 +1,8 @@
 import { prisma } from '../../../prisma/client.js'
 import { getConfig } from './config.js'
 
+const STALE_ERROR = 'worker parou de responder durante a execução'
+
 /**
  * Fila do rotator no banco. Toda reivindicação é um updateMany condicional:
  * count 1 = ganhou; count 0 = outro worker chegou antes. Nada de "lê e depois escreve".
@@ -22,12 +24,16 @@ export const store = {
     },
 
     /** Execuções cujo worker parou de dar sinal viram "interrupted". */
+    /** Devolve os ids marcados, para a auditoria registrar cada um. */
     async recoverStale(cutoff) {
-        const { count } = await prisma.rotatorRun.updateMany({
-            where: { status: 'running', heartbeatAt: { lt: cutoff } },
-            data: { status: 'interrupted', finishedAt: new Date(), error: 'worker parou de responder durante a execução' },
+        const stale = await prisma.rotatorRun.findMany({ where: { status: 'running', heartbeatAt: { lt: cutoff } }, select: { id: true } })
+        if (!stale.length) return []
+        const ids = stale.map((r) => r.id)
+        await prisma.rotatorRun.updateMany({
+            where: { id: { in: ids }, status: 'running' },
+            data: { status: 'interrupted', finishedAt: new Date(), error: STALE_ERROR },
         })
-        return count
+        return ids
     },
 
     async acquireLock(runId, now, cutoff) {

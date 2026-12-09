@@ -16,9 +16,9 @@ function memoryStore(config = {}) {
     },
     nextQueued: async () => [...s.runs.values()].filter((r) => r.status === 'queued').sort((a, b) => a.queuedAt - b.queuedAt)[0] ?? null,
     recoverStale: async (cutoff) => {
-      let n = 0;
-      for (const r of s.runs.values()) if (r.status === 'running' && r.heartbeatAt < cutoff) { r.status = 'interrupted'; n++; }
-      return n;
+      const ids = [];
+      for (const r of s.runs.values()) if (r.status === 'running' && r.heartbeatAt < cutoff) { r.status = 'interrupted'; ids.push(r.id); }
+      return ids;
     },
     acquireLock: async (runId, now, cutoff) => {
       if (s.lock.runId && s.lock.heartbeatAt >= cutoff) return false;
@@ -74,6 +74,21 @@ describe('worker do rotator', () => {
     calls[1].fail(new Error('drive fora'));
     await w.running;
     expect(onFinished).toHaveBeenLastCalledWith(expect.objectContaining({ runId: 'bad', status: 'failed', error: 'drive fora' }));
+  });
+
+  it('execução órfã e worker encerrado avisam interrupted', async () => {
+    const store = memoryStore();
+    const { exec } = controllableExec();
+    const onFinished = vi.fn();
+    store.runs.set('orfa', { id: 'orfa', status: 'running', heartbeatAt: new Date(0), dryRun: false });
+    const w = worker(store, exec, { onFinished });
+    await w.tick();
+    expect(onFinished).toHaveBeenCalledWith(expect.objectContaining({ runId: 'orfa', status: 'interrupted' }));
+
+    await store.enqueue({ id: 'r2', source: 'http', requestedDryRun: false });
+    await w.tick();
+    await w.stop();
+    expect(onFinished).toHaveBeenLastCalledWith(expect.objectContaining({ runId: 'r2', status: 'interrupted' }));
   });
 
   it('um onFinished que lança não quebra o worker', async () => {

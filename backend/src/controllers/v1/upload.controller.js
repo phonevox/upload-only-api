@@ -9,6 +9,7 @@ import { publishEvent } from "../../utils/events/index.js";
 
 export async function uploadFile(req, res) {
   if (!req.isMultipart()) {
+    auditReq(req, 'upload', { ok: false, details: { reason: 'bad_multipart' } });
     req.logger.debug("Expected multipart/form-data");
     return res.status(400).send({ error: "Expected multipart/form-data" });
   }
@@ -18,6 +19,9 @@ export async function uploadFile(req, res) {
   const fields = {};
   let tmpFilePath = null;
   let filename = null;
+  // upload recusado antes do Drive: também entra na auditoria (central com path quebrado falha toda noite)
+  const refuse = (reason, extra = {}) =>
+    auditReq(req, 'upload', { target: fields.path ?? null, ok: false, details: { reason, filename, ...extra } });
 
   const uploadDir = process.env.TMP_UPLOAD_DIR
     ? path.resolve(process.env.TMP_UPLOAD_DIR)
@@ -70,15 +74,18 @@ export async function uploadFile(req, res) {
     } catch (err) {
       req.logger.debug(err.message);
       await cleanupTmpFile();
+      refuse('bad_request', { error: err.message });
       return res.status(400).send({ error: err.message });
     }
 
     if (fileCount === 0) {
+      refuse('no_file');
       return res.status(400).send({ error: "No file uploaded" });
     }
 
     let uploadPath = fields.path;
     if (!uploadPath) {
+      refuse('missing_path');
       await cleanupTmpFile();
       return res.status(400).send({ error: "Missing path field" });
     }

@@ -1,4 +1,4 @@
-import { Fragment, useEffect, useState } from 'react'
+import { Fragment, useEffect, useRef, useState } from 'react'
 import { api, errorText, type AuditEvent } from '../api'
 import { actionLabel, AUDIT_CATEGORIES } from '../audit'
 import { formatDateTime, formatRelative } from '../format'
@@ -37,18 +37,20 @@ export function AuditPage() {
     const t = setTimeout(() => setF((x) => (x.actor === actorInput ? x : { ...x, actor: actorInput })), 350)
     return () => clearTimeout(t)
   }, [actorInput])
-  // filtro novo: recomeça da primeira página
-  useEffect(() => setMore([]), [f])
+  // filtro novo ou recarga: recomeça da primeira página e descarta "carregar mais" que ainda esteja a caminho
+  const generation = useRef(0)
+  useEffect(() => { generation.current++; setMore([]) }, [f])
 
   const rows = [...(first.data?.data ?? []), ...more.flatMap((p) => p.data)]
   const next = more.length ? more[more.length - 1].nextCursor : first.data?.nextCursor
 
   async function loadMore() {
     if (!next) return
+    const gen = generation.current
     setLoadingMore(true)
     try {
       const page = await api<Page>(query(f, next))
-      setMore((m) => [...m, page])
+      if (gen === generation.current) setMore((m) => [...m, page])
     } catch (err) {
       toast(errorText(err), 'danger')
     } finally {
@@ -56,7 +58,7 @@ export function AuditPage() {
     }
   }
 
-  const reload = () => { setMore([]); return first.reload() }
+  const reload = () => { generation.current++; setMore([]); return first.reload() }
 
   return (
     <PullToRefresh onRefresh={reload}>

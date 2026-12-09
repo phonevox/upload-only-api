@@ -44,7 +44,10 @@ export function createWorker({
 
         const cutoff = new Date(now.getTime() - staleMs)
         const recovered = await store.recoverStale(cutoff)
-        if (recovered) log.warn({ recovered }, 'execuções órfãs marcadas como interrupted')
+        if (recovered.length) {
+            log.warn({ recovered }, 'execuções órfãs marcadas como interrupted')
+            for (const runId of recovered) await notify({ runId, status: 'interrupted', error: 'worker parou de responder durante a execução' })
+        }
 
         const run = await store.nextQueued()
         if (!run) return
@@ -81,10 +84,15 @@ export function createWorker({
             clearInterval(hb)
             await store.releaseLock(runId)
         }
+        await notify(outcome)
+    }
+
+    /** Avisa a auditoria; falha aqui nunca derruba o worker. */
+    async function notify(outcome) {
         try {
             await onFinished(outcome)
         } catch (err) {
-            log.error({ runId, err: errorMessage(err) }, 'falha ao avisar o fim da execução')
+            log.error({ runId: outcome?.runId, err: errorMessage(err) }, 'falha ao avisar o fim da execução')
         }
     }
 
@@ -111,6 +119,7 @@ export function createWorker({
             if (runningId) {
                 await store.finishRun(runningId, { status: 'interrupted', error: 'worker encerrado durante a execução' })
                 await store.releaseLock(runningId)
+                await notify({ runId: runningId, status: 'interrupted', error: 'worker encerrado durante a execução' })
             }
             await store.gone(workerId)
         },

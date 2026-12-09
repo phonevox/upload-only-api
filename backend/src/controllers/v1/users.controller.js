@@ -40,6 +40,7 @@ export async function registerUser(req, res) {
     if (email) {
         const existingUser = await prisma.user.findUnique({ where: { email } });
         if (existingUser) {
+            auditReq(req, 'user.create', { target: username, ok: false, details: { reason: 'email_in_use' } });
             return res.status(409).send({ error: "User already exists" });
         }
     }
@@ -84,7 +85,8 @@ export async function loginUser(req, res) {
 
     const user = await prisma.user.findUnique({ where: { username } });
     if (!user) {
-        auditReq(req, 'auth.login', { actor: username, ok: false, details: { reason: 'invalid_credentials' } });
+        // ator nulo: o que veio no campo pode ser a senha digitada no lugar errado
+        auditReq(req, 'auth.login', { actor: null, ok: false, details: { reason: 'invalid_credentials' } });
         return res.status(401).send({ error: "Invalid credentials" });
     }
 
@@ -137,6 +139,7 @@ export async function updateUser(req, res) {
     if (email) {
         const owner = await prisma.user.findUnique({ where: { email } });
         if (owner && owner.username !== username) {
+            auditReq(req, 'user.update', { target: username, ok: false, details: { reason: 'email_in_use' } });
             return res.status(409).send({ error: "Email already in use" });
         }
     }

@@ -134,3 +134,21 @@ describe("auditoria de pessoas e login", () => {
     expect(JSON.stringify(audit.mock.calls)).not.toContain("segredo1");
   });
 });
+
+describe("auditoria: revisão final", () => {
+  beforeEach(() => audit.mockClear());
+  it("login com usuário inexistente grava ator nulo (pode ser a senha digitada no campo errado)", async () => {
+    await req("POST", "/v1/users/login", {}, { username: "minhaSenha123", password: "qualquer1" });
+    const [e] = audited("auth.login");
+    expect(e).toMatchObject({ actor: null, ok: false, details: { reason: "invalid_credentials" } });
+    expect(JSON.stringify(audit.mock.calls)).not.toContain("minhaSenha123");
+  });
+  it("email já usado, ao criar e ao editar, entra como falha", async () => {
+    addUser("dono", "user", "a@x.com");
+    await req("POST", "/v1/users/register", as("boss"), { username: "novo", password: "segredo1", email: "a@x.com" });
+    expect(audited("user.create")[0]).toMatchObject({ target: "novo", ok: false, details: { reason: "email_in_use" } });
+    addUser("outro", "user");
+    await req("PATCH", "/v1/users/outro", as("boss"), { email: "a@x.com" });
+    expect(audited("user.update")[0]).toMatchObject({ target: "outro", ok: false, details: { reason: "email_in_use" } });
+  });
+});

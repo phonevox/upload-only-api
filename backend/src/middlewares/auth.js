@@ -49,7 +49,16 @@ export async function requireAuth(req, reply) {
 export async function requireUploader(req, reply) {
     const authHeader = req.headers['authorization']
     const bearer = authHeader?.startsWith('Bearer ') ? authHeader.slice(7) : null
-    if (!bearer?.startsWith(SERVICE_TOKEN_PREFIX)) return requireAuth(req, reply)
+    if (!bearer?.startsWith(SERVICE_TOKEN_PREFIX)) {
+        await requireAuth(req, reply)
+        // login de pessoa recusado: o caso típico é central antiga com token invalidado por um login novo
+        if (!req.user) {
+            audit({ actorType: 'user', actor: null, action: 'upload', ok: false, ip: req.ip ?? null,
+                details: { reason: bearer ? 'invalid_token' : 'no_token' } })
+            return reply // requireAuth já respondeu 401
+        }
+        return
+    }
 
     const logger = logging.getLogger(`${req?.logger?.name}.requireUploader`)
     const account = isServiceToken(bearer)
