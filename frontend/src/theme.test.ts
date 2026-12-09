@@ -1,0 +1,55 @@
+import { describe, it, expect } from 'vitest'
+import { PRESETS, DEFAULT_APPEARANCE, TOKENS, contrast, deriveTokens, resolve, schemeFor, parseAppearance, nextMode, type Scheme, type Tokens } from './theme'
+
+const PAIRS: [keyof Tokens, keyof Tokens][] = [['ink', 'bg'], ['muted', 'bg'], ['link', 'bg'], ['accent-ink', 'accent'], ['hover-ink', 'hover'], ['warning-ink', 'bg'], ['danger', 'bg'], ['success', 'bg']]
+const illegible = (t: Tokens) => PAIRS.filter(([a, b]) => contrast(t[a], t[b]) < 4.5).map(([a, b]) => `${a}/${b} ${contrast(t[a], t[b]).toFixed(2)}`)
+
+describe('deriveTokens', () => {
+  it('todo preset é legível nos dois esquemas', () => {
+    for (const p of PRESETS) for (const s of ['dark', 'light'] as Scheme[]) expect(illegible(deriveTokens(p.base, s)), `${p.id}/${s}`).toEqual([])
+  })
+  it('gera todos os tokens como hex', () => {
+    const t = deriveTokens(PRESETS[0].base, 'dark')
+    for (const k of TOKENS) expect(t[k]).toMatch(/^#[0-9a-f]{6}$/)
+  })
+  it('bg invertido e destaque escuro continuam legíveis', () => {
+    const weird = { bgDark: '#ffffff', bgLight: '#000000', c30: '#1b1626', c10: '#20202a' }
+    expect(illegible(deriveTokens(weird, 'dark'))).toEqual([])
+    expect(illegible(deriveTokens(weird, 'light'))).toEqual([])
+    expect(illegible(deriveTokens({ bgDark: '#121314', bgLight: '#ffffff', c30: '#ffff00', c10: '#c3f26b' }, 'light'))).toEqual([])
+  })
+  it('accent e hover são exatamente as cores 10 e 30', () => {
+    const t = deriveTokens(PRESETS[0].base, 'light')
+    expect(t.accent).toBe('#c3f26b')
+    expect(t.hover).toBe('#b7a4ff')
+    expect(t.bg).toBe('#f3f1ec')
+  })
+})
+
+describe('resolve / schemeFor / nextMode', () => {
+  it('system segue o SO; modo travado ignora', () => {
+    expect(schemeFor('system', 'light')).toBe('light')
+    expect(schemeFor('dark', 'light')).toBe('dark')
+    expect(schemeFor('light', 'dark')).toBe('light')
+  })
+  it('advanced do esquema ativo vence o derivado', () => {
+    const r = resolve({ ...DEFAULT_APPEARANCE, advanced: { dark: { surface: '#ff0000' }, light: { surface: '#00ff00' } } }, 'dark')
+    expect(r.scheme).toBe('dark')
+    expect(r.tokens.surface).toBe('#ff0000')
+  })
+  it('cicla os modos', () => {
+    expect(nextMode('system')).toBe('dark')
+    expect(nextMode('dark')).toBe('light')
+    expect(nextMode('light')).toBe('system')
+  })
+})
+
+describe('parseAppearance', () => {
+  it('lixo vira o padrão', () => {
+    for (const x of [null, 'x', { v: 2 }, { ...DEFAULT_APPEARANCE, base: { bgDark: 'red' } }]) expect(parseAppearance(x)).toEqual(DEFAULT_APPEARANCE)
+  })
+  it('descarta token desconhecido do avançado e mantém o resto', () => {
+    const a = parseAppearance({ ...DEFAULT_APPEARANCE, advanced: { dark: { glow: '#ffffff', surface: '#111111' } } })
+    expect(a.advanced?.dark).toEqual({ surface: '#111111' })
+  })
+})
