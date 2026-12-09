@@ -173,7 +173,7 @@ function UserDialog({ target, isSuper, onClose, onSaved }: { target: User | 'new
             {(x) => <Input id={x.id} aria-describedby={x.describedBy} aria-invalid={x.invalid} name="username" required pattern="[a-zA-Z0-9_\-]+" autoCapitalize="none" spellCheck={false} autoComplete="off" />}
           </Field>
         )}
-        <Field label={isNew ? 'Senha' : 'Nova senha'} error={errors.password} hint={isNew ? 'Mínimo de 6 caracteres.' : 'Deixe vazio para manter a atual.'}>
+        <Field label={isNew ? 'Senha' : 'Nova senha'} error={errors.password} hint={isNew ? 'Pelo menos 6 caracteres.' : 'Deixe vazio para manter a atual.'}>
           {(x) => <Input id={x.id} aria-describedby={x.describedBy} aria-invalid={x.invalid} name="password" type="password" minLength={6} required={isNew} autoComplete="new-password" />}
         </Field>
         <Field label="Papel" error={errors.role} hint={isSuper ? undefined : 'Só um superadmin cria outro superadmin.'}>
@@ -188,7 +188,7 @@ function UserDialog({ target, isSuper, onClose, onSaved }: { target: User | 'new
         <Field label="Email (opcional)" error={errors.email}>
           {(x) => <Input id={x.id} aria-describedby={x.describedBy} aria-invalid={x.invalid} name="email" type="email" defaultValue={u?.email ?? ''} autoComplete="off" />}
         </Field>
-        <Field label="Pasta raiz no Drive (opcional)" error={errors.root_path} hint="Os uploads deste usuário ficam dentro desta pasta. Ex.: /clientes/acme">
+        <Field label="Pasta raiz no Drive (opcional)" error={errors.root_path} hint="Os uploads dessa conta ficam dentro dessa pasta, por exemplo /clientes/acme.">
           {(x) => <Input id={x.id} aria-describedby={x.describedBy} aria-invalid={x.invalid} name="root_path" defaultValue={u?.root_path ?? ''} className="font-mono" spellCheck={false} autoComplete="off" />}
         </Field>
       </form>

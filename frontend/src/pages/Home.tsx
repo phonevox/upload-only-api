@@ -78,7 +78,7 @@ export function HomePage() {
 
   return (
     <div className="flex flex-col gap-8">
-      <PageHeader title={`olá, ${user?.username ?? ''}`} description={`Você entrou como ${user?.role}. Um resumo do rotator e atalhos para o resto do painel.`} />
+      <PageHeader title={`olá, ${user?.username ?? ''}`} description={`Você entrou como ${user?.role}.`} />
 
       <section>
         <h2 className="mb-2 text-sm font-bold"><span className="text-link">##</span> resumo</h2>

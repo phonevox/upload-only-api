@@ -11,10 +11,10 @@ const MODES: { id: Mode; label: string }[] = [
 ]
 
 const BASE_FIELDS: { key: keyof Base; label: string; hint: string }[] = [
-  { key: 'bgDark', label: '60 · fundo escuro', hint: 'fundo e faixas das tabelas no tema escuro' },
-  { key: 'bgLight', label: '60 · fundo claro', hint: 'fundo e faixas das tabelas no tema claro' },
-  { key: 'c30', label: '30 · secundária', hint: 'barra de abas, cabeçalhos, tom das linhas, hover' },
-  { key: 'c10', label: '10 · destaque', hint: 'aba ativa, botão principal, links' },
+  { key: 'bgDark', label: 'fundo escuro', hint: 'a base do painel no tema escuro; as faixas das tabelas saem dela' },
+  { key: 'bgLight', label: 'fundo claro', hint: 'a base do painel no tema claro; as faixas das tabelas saem dela' },
+  { key: 'c30', label: 'cor secundária', hint: 'o bloco que aparece quando você passa o mouse em abas, botões e linhas' },
+  { key: 'c10', label: 'cor de destaque', hint: 'a aba ativa, o botão principal e os links' },
 ]
 
 // pares texto/fundo checados no avançado (mesma lista dos testes de contraste)

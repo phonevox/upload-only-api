@@ -32,7 +32,7 @@ export function LoginPage() {
         <form onSubmit={submit} className="flex flex-col gap-4">
           <div>
             <h1 className="text-sm font-bold"><span className="text-link">##</span> entrar</h1>
-            <p className="mt-1 text-sm text-muted">Acesso para admin e superadmin.</p>
+            <p className="mt-1 text-sm text-muted">O painel é só para contas admin e superadmin.</p>
           </div>
           <Field label="Usuário">
             {({ id }) => <Input id={id} name="username" autoComplete="username" autoCapitalize="none" spellCheck={false} required autoFocus />}

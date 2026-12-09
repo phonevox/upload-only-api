@@ -28,10 +28,10 @@ function fieldErrors(formatted: ZodFormatted): Record<string, string> {
 }
 
 const STATUS_MESSAGES: Record<number, string> = {
-  401: 'Sua sessão expirou. Entre de novo.',
+  401: 'Sua sessão expirou; entre de novo.',
   403: 'Você não tem permissão para isso.',
-  404: 'Não encontrado.',
-  409: 'Conflito com o estado atual.',
+  404: 'Isso não existe mais, ou nunca existiu.',
+  409: 'Alguém mudou isso antes de você; atualize e tente de novo.',
 }
 
 /** Disparado em 401: o app volta para o login. */
@@ -49,7 +49,7 @@ export async function api<T>(path: string, init: RequestInit & { json?: unknown 
     res = await fetch(path, { ...rest, headers, body: json !== undefined ? JSON.stringify(json) : rest.body })
   } catch (err) {
     if ((err as Error).name === 'AbortError') throw err
-    throw new ApiError(0, 'Não foi possível falar com o servidor. Verifique a conexão.')
+    throw new ApiError(0, 'Não deu para falar com o servidor; confira sua conexão.')
   }
 
   if (res.status === 204) return undefined as T

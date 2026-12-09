@@ -91,7 +91,7 @@ function StatusPanel({ s }: { s: RotatorStatus }) {
     <div className="flex flex-col gap-3">
       {online === 0 && (
         <Alert tone="danger">
-          <b>Nenhum worker online.</b> Execuções ficam na fila até um worker subir (APP_MODE=all ou worker).
+          <b>Nenhum worker está online</b>, então as execuções esperam na fila até um subir (com APP_MODE=all ou worker).
         </Alert>
       )}
       <div className="overflow-x-auto">
@@ -108,7 +108,7 @@ function StatusPanel({ s }: { s: RotatorStatus }) {
               <td className="text-muted">modo</td>
               <td>
                 {online === 0 ? '—' : realDelete.length === 0 ? <Badge tone="warning">Simulação</Badge> : <b className="text-danger uppercase">{realDelete.length === online ? 'Exclusão real' : 'Misto'}</b>}
-                <span className="ml-3 text-muted">{realDelete.length === 0 ? 'ROTATOR_DRY_RUN ligado: nada é apagado.' : `${plural(realDelete.length, 'worker apaga', 'workers apagam')} de verdade.`}</span>
+                <span className="ml-3 text-muted">{realDelete.length === 0 ? 'O ROTATOR_DRY_RUN está ligado, então nada é apagado.' : `${plural(realDelete.length, 'worker apaga', 'workers apagam')} de verdade.`}</span>
               </td>
             </tr>
             <tr>
@@ -165,10 +165,10 @@ function RunDialog({ open, onClose, status, onQueued }: { open: boolean; onClose
     setError(null)
     try {
       const res = await api<{ runId: string; workersOnline: number }>(`/v1/rotator/runs${dryRun ? '?dryRun=true' : ''}`, { method: 'POST' })
-      toast(res.workersOnline > 0 ? 'Execução enfileirada.' : 'Execução enfileirada, mas nenhum worker está online.')
+      toast(res.workersOnline > 0 ? 'A execução entrou na fila e começa em instantes.' : 'A execução entrou na fila, mas nenhum worker está online para rodar.')
       onQueued()
     } catch (err) {
-      setError(err instanceof ApiError && err.status === 409 ? 'Já existe uma execução na fila ou rodando. Espere ela terminar.' : errorText(err))
+      setError(err instanceof ApiError && err.status === 409 ? 'Já tem uma execução na fila ou rodando; espere ela terminar para pedir outra.' : errorText(err))
     } finally {
       setPending(false)
     }
@@ -184,8 +184,8 @@ function RunDialog({ open, onClose, status, onQueued }: { open: boolean; onClose
       <div className="flex flex-col gap-3 text-sm">
         <Checkbox checked={dryRun} onChange={(e) => setDryRun(e.target.checked)} label="Só simular" hint="Lista o que seria apagado, sem apagar nada." />
         {!dryRun && (realDelete
-          ? <Alert tone="danger">Há worker com exclusão real ligada. Arquivos vencidos serão <b>apagados permanentemente</b> do Drive.</Alert>
-          : <Alert>Todos os workers estão com ROTATOR_DRY_RUN ligado: mesmo assim nada será apagado.</Alert>)}
+          ? <Alert tone="danger">Pelo menos um worker está com a exclusão real ligada, então os arquivos vencidos serão <b>apagados de vez</b> do Drive.</Alert>
+          : <Alert>Todos os workers estão com o ROTATOR_DRY_RUN ligado, então nada será apagado de qualquer jeito.</Alert>)}
         {error && <p role="alert" className="text-danger">{error}</p>}
         {status?.workers.length === 0 && <Badge tone="danger">Nenhum worker online</Badge>}
       </div>

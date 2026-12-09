@@ -56,7 +56,7 @@ export function RunPage({ id }: { id: string }) {
 
       {r.error && <div className="mb-5"><Alert tone="danger"><b>Erro:</b> <span className="[overflow-wrap:anywhere]">{r.error}</span></Alert></div>}
       {r.status === 'queued' && <Empty title="Aguardando um worker">A execução começa assim que um worker livre pegar da fila.</Empty>}
-      {r.status === 'running' && <Empty title="Executando…">O resultado aparece aqui quando terminar. Esta página atualiza sozinha.</Empty>}
+      {r.status === 'running' && <Empty title="Executando…">O resultado aparece aqui quando terminar, sem precisar recarregar.</Empty>}
       {r.result && <Result r={r} />}
     </PullToRefresh>
   )
