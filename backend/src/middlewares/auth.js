@@ -3,6 +3,7 @@ import { logging } from '../utils/logging/index.js'
 import { verifyToken } from '../utils/jwt/index.js'
 import { hashServiceToken, isServiceToken, SERVICE_TOKEN_PREFIX } from '../services/v1/service-accounts/token.js'
 import { audit } from '../services/v1/audit/index.js'
+import { effectivePermissions } from '../services/v1/permissions/index.js'
 
 export async function requireAuth(req, reply) {
     const logger = logging.getLogger(`${req?.logger?.name}.requireAuth`)
@@ -33,7 +34,10 @@ export async function requireAuth(req, reply) {
             username: user.username,
             role: user.role,
             email: user.email,
-            root_path: user.root_path
+            root_path: user.root_path,
+            // lidas do banco a cada requisição: mudança de permissão vale na hora, sem novo login
+            permissions: effectivePermissions(user),
+            storedPermissions: user.permissions ?? null,
         }
 
     } catch (err) {
@@ -57,6 +61,11 @@ export async function requireUploader(req, reply) {
                 details: { reason: bearer ? 'invalid_token' : 'no_token' } })
             return reply // requireAuth já respondeu 401
         }
+        // conta de serviço nunca chega aqui; pessoa precisa da permissão de upload
+        if (!req.user.permissions.includes('upload')) {
+            audit({ actorType: 'user', actor: req.user.username, action: 'upload', ok: false, ip: req.ip ?? null, details: { reason: 'no_permission' } })
+            return reply.code(403).send({ message: 'Sem permissão para isso.' })
+        }
         return
     }
 
@@ -74,16 +83,10 @@ export async function requireUploader(req, reply) {
     req.user = { kind: 'service', id: account.id, username: `svc:${account.name}`, role: null, email: null, root_path: account.root_path }
 }
 
-export function requireRole(...allowedRoles) {
+/** Exige uma permissão (services/v1/permissions). Use depois de requireAuth. */
+export function requirePermission(key) {
     return async function (req, reply) {
-        if (!req.user) {
-            req.logger.warn('User is not authenticated. Method requireAuth must be called before requireRole') || console.log('User is not authenticated. Method requireAuth must be called before requireRole')
-            return reply.code(401).send({ message: 'Unauthorized' });
-        }
-
-        const role = req.user?.role;
-        if (!role || !allowedRoles.includes(role)) {
-            return reply.code(403).send({ message: 'Insufficient role' });
-        } 
-    };
+        if (!req.user) return reply.code(401).send({ message: 'Unauthorized' })
+        if (!req.user.permissions?.includes(key)) return reply.code(403).send({ message: 'Sem permissão para isso.' })
+    }
 }
