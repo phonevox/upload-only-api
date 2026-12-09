@@ -20,6 +20,7 @@ model User {
   password  String
   email     String? @unique
   role      Role
+  permissions Json? // lista de chaves; null = segue o preset do role (services/v1/permissions)
   root_path String? // DRIVE_ROOT_FOLDER + USER_ROOT_PATH + request.path = upload destination
   token     String  @unique
   preference UserPreference?
