@@ -171,3 +171,59 @@ describe("conta root e a própria conta", () => {
     expect(db.users.sup).toBeTruthy();
   });
 });
+
+describe("permissões ao criar e editar", () => {
+  const ADMIN = ["upload", "panel.view", "panel.audit", "panel.operate", "panel.configure", "users.list", "users.create", "users.edit", "users.delete"];
+  beforeEach(() => audit.mockClear());
+  const user = (name) => db.users[name];
+
+  it("cria personalizado, guarda a lista e a lista devolve efetivas + custom", async () => {
+    expect((await req("POST", "/v1/users/register", as("boss"), { username: "ana", password: "segredo1", permissions: ["panel.view"] })).statusCode).toBe(201);
+    expect(user("ana").permissions).toEqual(["panel.view"]);
+    const ana = (await req("GET", "/v1/users", as("boss"))).json().data.find((u) => u.username === "ana");
+    expect(ana).toMatchObject({ permissions: ["panel.view"], custom: true });
+  });
+  it("não concede o que não tem", async () => {
+    const res = await req("POST", "/v1/users/register", as("boss"), { username: "bob", password: "segredo1", permissions: ["download"] });
+    expect(res.statusCode).toBe(403);
+    expect(user("bob")).toBeUndefined();
+    expect(audited("user.create")[0]).toMatchObject({ target: "bob", ok: false, details: { reason: "grant_exceeds_own" } });
+  });
+  it("lista igual ao preset guarda null", async () => {
+    await req("POST", "/v1/users/register", as("boss"), { username: "cid", password: "segredo1", role: "admin", permissions: [...ADMIN].reverse() });
+    expect(user("cid").permissions ?? null).toBeNull();
+  });
+  it("não mexe em quem tem algo que ele não tem", async () => {
+    addUser("dan", "user");
+    user("dan").permissions = ["download"];
+    expect((await req("PATCH", "/v1/users/dan", as("boss"), { root_path: "/x" })).statusCode).toBe(403);
+    expect((await req("DELETE", "/v1/users/dan", as("boss"))).statusCode).toBe(403);
+  });
+  it("ninguém muda as próprias permissões; mandar as mesmas passa", async () => {
+    const res = await req("PATCH", "/v1/users/boss", as("boss"), { permissions: ["upload"] });
+    expect(res.statusCode).toBe(403);
+    expect(audited("user.update")[0]).toMatchObject({ ok: false, details: { reason: "self_permissions" } });
+    expect((await req("PATCH", "/v1/users/boss", as("boss"), { permissions: ADMIN })).statusCode).toBe(200);
+  });
+  it("mudar só o papel volta a seguir o preset", async () => {
+    addUser("eva", "user");
+    user("eva").permissions = ["upload", "panel.view"];
+    await req("PATCH", "/v1/users/eva", as("boss"), { role: "admin" });
+    const eva = (await req("GET", "/v1/users", as("boss"))).json().data.find((u) => u.username === "eva");
+    expect(eva).toMatchObject({ role: "admin", permissions: ADMIN, custom: false });
+  });
+  it("criar sem apagar: DELETE 403", async () => {
+    addUser("criador", "user");
+    user("criador").permissions = ["users.create"];
+    addUser("alvo", "user");
+    expect((await req("DELETE", "/v1/users/alvo", as("criador"))).statusCode).toBe(403);
+  });
+  it("auditoria mostra as permissões efetivas antes e depois", async () => {
+    addUser("fil", "user");
+    await req("PATCH", "/v1/users/fil", as("boss"), { permissions: ["upload", "panel.view"] });
+    expect(audited("user.update")[0].details.changes.permissions).toEqual({ from: ["upload"], to: ["upload", "panel.view"] });
+  });
+  it("me traz permissões e custom", async () => {
+    expect((await req("GET", "/v1/users/me", as("boss"))).json()).toMatchObject({ permissions: ADMIN, custom: false });
+  });
+});

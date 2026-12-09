@@ -1,10 +1,12 @@
 import { z } from 'zod'
+import { PERMISSIONS } from '../../services/v1/permissions/index.js'
 
 export const registerUserSchema = z.object({
   username: z.string().min(1, 'User name is required').regex(/^[a-zA-Z0-9_-]+$/, 'Username can only contain letters, numbers, underscores, and hyphens'),
   email: z.email('Invalid email address').optional(),
   password: z.string().min(6, 'Password must be at least 6 characters'),
   role: z.enum(['user', 'admin', 'superadmin']).optional().default('user'),
+  permissions: z.array(z.enum(PERMISSIONS)).optional(),
   root_path: z.string().regex(/^\/?([a-zA-Z0-9_\-\/]+)$/, 'Invalid path format').optional()
 }).strict();
 
@@ -18,6 +20,7 @@ export const updateUserSchema = z.object({
   email: z.string().email('Invalid email address').optional(),
   password: z.string().min(6, 'Password must be at least 6 characters').optional(),
   role: z.enum(['user', 'admin', 'superadmin']).optional(),
+  permissions: z.array(z.enum(PERMISSIONS)).optional(),
   root_path: z.string().regex(/^\/?([a-zA-Z0-9_\-\/]+)$/, 'Invalid path format').optional()
 }).strict();
 

@@ -4,6 +4,17 @@ import { tokenify, verifyToken } from "../../utils/jwt/index.js";
 import { prisma } from "../../prisma/client.js";
 import { publishEvent } from "../../utils/events/index.js";
 import { auditReq, diff } from "../../services/v1/audit/request.js";
+import { Prisma } from "../../generated/prisma/index.js";
+import { PRESETS, canManage, effectivePermissions, exceedsOwn, isCustom, storedPermissions } from "../../services/v1/permissions/index.js";
+
+const NO_GRANT = { error: "Você não pode conceder permissões que não tem." };
+const NO_TARGET = { error: "Essa conta tem permissões que você não tem; só um superadmin mexe nela." };
+const NO_SELF = { error: "Você não muda as próprias permissões nem o próprio papel." };
+const sameSet = (a, b) => a.length === b.length && a.every((x) => b.includes(x));
+/** null no banco (Json?) precisa do marcador do Prisma. */
+const toDb = (stored) => (stored === null ? Prisma.DbNull : stored);
+/** Pessoa como a API mostra: permissões efetivas e se foge do preset; nunca a lista crua. */
+const withAccess = ({ permissions, ...u }) => ({ ...u, permissions: effectivePermissions({ ...u, permissions }), custom: isCustom({ ...u, permissions }) });
 
 // A conta root (criada pelo seed) é a chave de recuperação: ninguém apaga, ninguém tira o papel, só ela se edita.
 const ROOT_USERNAME = "root";
@@ -37,6 +48,15 @@ export async function registerUser(req, res) {
         return res.status(403).send(SUPERADMIN_ONLY);
     }
 
+    // ninguém concede o que não tem (lista explícita, ou o preset do papel escolhido)
+    const requested = validatedData.permissions ?? PRESETS[role] ?? [];
+    const over = exceedsOwn(req.user, requested);
+    if (over.length) {
+        auditReq(req, 'user.create', { target: username, ok: false, details: { reason: 'grant_exceeds_own', permissions: over } });
+        return res.status(403).send(NO_GRANT);
+    }
+    const stored = validatedData.permissions !== undefined ? storedPermissions(validatedData.permissions, role) : null;
+
     if (await prisma.user.findUnique({ where: { username } })) {
         auditReq(req, 'user.create', { target: username, ok: false, details: { reason: 'already_exists' } });
         return res.status(409).send({ error: "User already exists" });
@@ -60,14 +80,15 @@ export async function registerUser(req, res) {
             password: hashedPassword,
             role,
             root_path: root_path,
-            token
+            token,
+            ...(stored !== null && { permissions: stored }),
         }
     });
 
     req.logger.trace("Root path is: " + user.root_path);
 
     publishEvent("user.registered", { username: user.username, role: user.role });
-    auditReq(req, 'user.create', { target: user.username, details: { role: user.role, email: user.email, root_path: user.root_path } });
+    auditReq(req, 'user.create', { target: user.username, details: { role: user.role, email: user.email, root_path: user.root_path, permissions: effectivePermissions(user) } });
 
     return res.status(201).send({
         username: user.username,
@@ -127,7 +148,7 @@ export async function updateUser(req, res) {
         return res.status(400).send({ error: formatted });
     }
 
-    const { username, password, email, role, root_path } = validatedData;
+    const { username, password, email, role, root_path, permissions } = validatedData;
 
     if (username !== req.params.username) {
         return res.status(400).send({ error: "Username cannot be changed." });
@@ -145,6 +166,25 @@ export async function updateUser(req, res) {
         auditReq(req, 'user.update', { target: username, ok: false, details: { reason: 'forbidden_superadmin' } });
         return res.status(403).send(SUPERADMIN_ONLY);
     }
+    if (!canManage(req.user, existingUser)) {
+        auditReq(req, 'user.update', { target: username, ok: false, details: { reason: 'forbidden_target' } });
+        return res.status(403).send(NO_TARGET);
+    }
+    const nextRole = role ?? existingUser.role;
+    // mudar só o papel volta a seguir o preset; mandar a lista grava a lista
+    const nextStored = permissions !== undefined ? storedPermissions(permissions, nextRole)
+        : nextRole !== existingUser.role ? null : existingUser.permissions ?? null;
+    const before = effectivePermissions(existingUser);
+    const after = effectivePermissions({ role: nextRole, permissions: nextStored });
+    if (username === req.user.username && (nextRole !== existingUser.role || !sameSet(before, after))) {
+        auditReq(req, 'user.update', { target: username, ok: false, details: { reason: 'self_permissions' } });
+        return res.status(403).send(NO_SELF);
+    }
+    const granted = exceedsOwn(req.user, after.filter((p) => !before.includes(p)));
+    if (granted.length) {
+        auditReq(req, 'user.update', { target: username, ok: false, details: { reason: 'grant_exceeds_own', permissions: granted } });
+        return res.status(403).send(NO_GRANT);
+    }
     if (email) {
         const owner = await prisma.user.findUnique({ where: { email } });
         if (owner && owner.username !== username) {
@@ -159,7 +199,10 @@ export async function updateUser(req, res) {
     if (root_path !== undefined) updateData.root_path = root_path;
     if (password !== undefined) updateData.password = await generateHash(password);
 
-    const changes = diff(existingUser, updateData); // antes do update: "from" é o valor de agora
+    if (permissions !== undefined || nextRole !== existingUser.role) updateData.permissions = toDb(nextStored);
+    const { permissions: _raw, ...plain } = updateData;
+    const changes = diff(existingUser, plain); // antes do update: "from" é o valor de agora
+    if (!sameSet(before, after)) changes.permissions = { from: before, to: after };
     const updatedUser = await prisma.user.update({
         where: { username },
         data: updateData,
@@ -200,6 +243,10 @@ export async function deleteUser(req, res) {
         auditReq(req, 'user.delete', { target: username, ok: false, details: { reason: 'self_delete' } });
         return res.status(403).send(SELF_DELETE);
     }
+    if (!canManage(req.user, user)) {
+        auditReq(req, 'user.delete', { target: username, ok: false, details: { reason: 'forbidden_target' } });
+        return res.status(403).send(user.role === 'superadmin' ? SUPERADMIN_ONLY : NO_TARGET);
+    }
     if (forbidsSuperadmin(req.user, user.role)) {
         auditReq(req, 'user.delete', { target: username, ok: false, details: { reason: 'forbidden_superadmin' } });
         return res.status(403).send(SUPERADMIN_ONLY);
@@ -222,14 +269,16 @@ export async function listUsers(req, res) {
             email: true,
             role: true,
             root_path: true,
+            permissions: true,
         }
     });
-    return res.status(200).send({data: users});
+    return res.status(200).send({ data: users.map(withAccess) });
 }
 
 export async function getMe(req, res) {
     const pref = await prisma.userPreference.findUnique({ where: { userId: req.user.id } });
-    return res.status(200).send({ ...req.user, appearance: pref?.appearance ?? null });
+    const { storedPermissions: stored, ...me } = req.user;
+    return res.status(200).send({ ...me, custom: isCustom({ role: me.role, permissions: stored }), appearance: pref?.appearance ?? null });
 }
 
 /** Grava a aparência do painel do próprio usuário (nunca de outro: usa só req.user.id). */
