@@ -31,6 +31,23 @@ describe('deriveTokens', () => {
   })
 })
 
+// texto aparece sobre o fundo e sobre todas as superfícies (zebra, barra de abas, hover de linha)
+const SURFACES = ['bg', 'surface', 'surface-2', 'nav', 'row-hover'] as const
+const TEXTS = ['ink', 'muted', 'link', 'success', 'danger', 'warning-ink'] as const
+const illegibleOnSurfaces = (t: Tokens) =>
+  TEXTS.flatMap((a) => SURFACES.filter((b) => contrast(t[a], t[b]) < 4.5).map((b) => `${a}/${b} ${contrast(t[a], t[b]).toFixed(2)}`))
+
+describe('contraste sobre as superfícies', () => {
+  it('presets nos dois esquemas', () => {
+    for (const p of PRESETS) for (const s of ['dark', 'light'] as Scheme[]) expect(illegibleOnSurfaces(deriveTokens(p.base, s)), `${p.id}/${s}`).toEqual([])
+  })
+  it('fundos extremos: invertido e cinza médio', () => {
+    for (const bg of ['#ffffff', '#000000', '#777777', '#808080'])
+      for (const s of ['dark', 'light'] as Scheme[])
+        expect(illegibleOnSurfaces(deriveTokens({ bgDark: bg, bgLight: bg, c30: '#b7a4ff', c10: '#ff9e5e' }, s)), `${bg}/${s}`).toEqual([])
+  })
+})
+
 describe('resolve / schemeFor / nextMode', () => {
   it('system segue o SO; modo travado ignora', () => {
     expect(schemeFor('system', 'light')).toBe('light')

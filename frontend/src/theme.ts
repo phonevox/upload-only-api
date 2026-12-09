@@ -61,17 +61,21 @@ export function mix(a: string, b: string, t: number): string {
 }
 
 const MIN = 4.5
-const better = (bg: string, x: string, y: string) => (contrast(bg, x) >= contrast(bg, y) ? x : y)
-/** Texto para usar sobre `bg`: tons suaves quando bastam, preto/branco puro quando não. */
-function onColor(bg: string): string {
-  const soft = better(bg, '#141414', '#f4f2ee')
-  return contrast(bg, soft) >= MIN ? soft : better(bg, '#000000', '#ffffff')
+const SOFT: [string, string] = ['#141414', '#f4f2ee']
+const PURE: [string, string] = ['#000000', '#ffffff']
+/** Menor contraste de `c` contra qualquer uma das superfícies. */
+const worst = (c: string, on: string[]) => Math.min(...on.map((b) => contrast(c, b)))
+const best = (on: string[], [x, y]: [string, string]) => (worst(x, on) >= worst(y, on) ? x : y)
+/** Texto para usar sobre `on`: tons suaves quando bastam, preto/branco puro quando não. */
+function onColor(...on: string[]): string {
+  const soft = best(on, SOFT)
+  return worst(soft, on) >= MIN ? soft : best(on, PURE)
 }
-/** Aproxima `c` de `ink` até contrastar com `bg`. */
-function legibleOn(c: string, bg: string, ink: string): string {
+/** Aproxima `c` de `ink` até contrastar com todas as superfícies. */
+function legibleOn(c: string, on: string[], ink: string): string {
   for (let t = 0; t <= 1.0001; t += 0.05) {
     const m = mix(c, ink, Math.min(t, 1))
-    if (contrast(m, bg) >= MIN) return m
+    if (worst(m, on) >= MIN) return m
   }
   return ink
 }
@@ -84,28 +88,34 @@ const STATUS = {
 export function deriveTokens(base: Base, scheme: Scheme): Tokens {
   const bg = scheme === 'dark' ? base.bgDark : base.bgLight
   const { c30, c10 } = base
-  const ink = onColor(bg)
+  // superfícies neutras (só cinza do próprio fundo): a cor 30 fica para o hover.
+  // Texto precisa ler em todas; se nem preto/branco puro dá conta (fundo cinza médio), as superfícies encolhem.
+  let ink = onColor(bg)
+  let surf = { surface: bg, 'surface-2': bg, 'row-hover': bg, nav: bg }
+  for (const k of [1, 0.5, 0]) {
+    const pull = onColor(bg)
+    surf = { surface: mix(bg, pull, 0.04 * k), 'surface-2': mix(bg, pull, 0.075 * k), 'row-hover': mix(bg, c30, 0.14 * k), nav: mix(bg, pull, 0.04 * k) }
+    ink = onColor(bg, ...Object.values(surf))
+    if (worst(ink, [bg, ...Object.values(surf)]) >= MIN) break
+  }
+  const on = [bg, ...Object.values(surf)]
   // cores de status pela luminância real do fundo, não pelo esquema escolhido
   const st = STATUS[contrast(bg, '#000000') < contrast(bg, '#ffffff') ? 'dark' : 'light']
   return {
     bg,
-    // superfícies neutras (só cinza do próprio fundo): a cor 30 fica para o hover
-    surface: mix(bg, ink, 0.04),
-    'surface-2': mix(bg, ink, 0.075),
-    'row-hover': mix(bg, c30, 0.14),
-    nav: mix(bg, ink, 0.04),
+    ...surf,
     line: mix(bg, ink, 0.18),
     ink,
-    muted: legibleOn(mix(ink, bg, 0.36), bg, ink),
+    muted: legibleOn(mix(ink, bg, 0.36), on, ink),
     accent: c10,
     'accent-ink': onColor(c10),
     hover: c30,
     'hover-ink': onColor(c30),
-    link: legibleOn(c10, bg, ink),
-    danger: legibleOn(st.danger, bg, ink),
-    success: legibleOn(st.success, bg, ink),
+    link: legibleOn(c10, on, ink),
+    danger: legibleOn(st.danger, on, ink),
+    success: legibleOn(st.success, on, ink),
     warning: st.warning,
-    'warning-ink': legibleOn(st['warning-ink'], bg, ink),
+    'warning-ink': legibleOn(st['warning-ink'], on, ink),
   }
 }
 

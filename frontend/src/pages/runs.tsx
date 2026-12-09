@@ -27,7 +27,8 @@ export const sourceLabel = (s: RunSummary['source']) => (s === 'cron' ? 'Agendad
 export function RunRow({ run }: { run: RunSummary }) {
   const finished = run.status === 'completed'
   return (
-    <tr>
+    // linha inteira clicável: o link "ver" se estica por cima da linha (after:absolute inset-0)
+    <tr className="relative cursor-pointer">
       <td className="whitespace-nowrap"><span className="flex gap-2"><StatusBadge status={run.status} /><DryRunBadge run={run} /></span></td>
       <td className="whitespace-nowrap" title={formatDateTime(run.queuedAt)}>{formatRelative(run.queuedAt)}</td>
       <td className="text-muted">{sourceLabel(run.source).toLowerCase()}</td>
@@ -40,7 +41,7 @@ export function RunRow({ run }: { run: RunSummary }) {
         )}
         {run.error && <span className="block max-w-64 truncate text-xs text-danger" title={run.error}>{run.error}</span>}
       </td>
-      <td className="w-px text-right"><a className="whitespace-nowrap text-link hover:bg-hover hover:text-hover-ink hover:underline" href={href(`/runs/${run.id}`)} aria-label={`Ver execução de ${formatDateTime(run.queuedAt)}`}>ver →</a></td>
+      <td className="w-px text-right"><a className="whitespace-nowrap text-link after:absolute after:inset-0 hover:bg-hover hover:text-hover-ink hover:underline focus-visible:outline-2 focus-visible:outline-accent" href={href(`/runs/${run.id}`)} aria-label={`Ver execução de ${formatDateTime(run.queuedAt)}`}>ver →</a></td>
     </tr>
   )
 }
