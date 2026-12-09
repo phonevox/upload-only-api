@@ -6,12 +6,18 @@
 # Worker em outra máquina: mesma imagem do backend com APP_MODE=worker e DATABASE_URL
 # apontando para este Postgres (descomente "ports" no serviço db). Veja o README.
 #
-# Segredos e config do backend (Google, Discord, JWT, ROTATOR_*): backend/.env (copie de backend/.env.example).
+# Segredos e config do backend (Google, Discord, JWT, ROTATOR_*): backend/.env (copie de backend/.env.example),
+# ou o .env da raiz (é onde o Dokploy grava a aba Environment).
 
 x-backend: &backend
   build: ./backend
   restart: unless-stopped
-  env_file: ./backend/.env
+  # backend/.env no uso local; no Dokploy, a aba Environment vira o .env da raiz. Vale o que existir.
+  env_file:
+    - path: ./backend/.env
+      required: false
+    - path: ./.env
+      required: false
   volumes:
     - ./backend/logs:/app/logs
 
