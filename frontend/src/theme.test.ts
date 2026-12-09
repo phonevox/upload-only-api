@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { PRESETS, DEFAULT_APPEARANCE, TOKENS, contrast, deriveTokens, resolve, schemeFor, parseAppearance, nextMode, type Scheme, type Tokens } from './theme'
+import { PRESETS, DEFAULT_APPEARANCE, TOKENS, contrast, deriveTokens, resolve, schemeFor, parseAppearance, nextMode, appearanceFor, cachePayload, type Scheme, type Tokens } from './theme'
 
 const PAIRS: [keyof Tokens, keyof Tokens][] = [['ink', 'bg'], ['muted', 'bg'], ['link', 'bg'], ['accent-ink', 'accent'], ['hover-ink', 'hover'], ['warning-ink', 'bg'], ['danger', 'bg'], ['success', 'bg']]
 const illegible = (t: Tokens) => PAIRS.filter(([a, b]) => contrast(t[a], t[b]) < 4.5).map(([a, b]) => `${a}/${b} ${contrast(t[a], t[b]).toFixed(2)}`)
@@ -51,5 +51,19 @@ describe('parseAppearance', () => {
   it('descarta token desconhecido do avançado e mantém o resto', () => {
     const a = parseAppearance({ ...DEFAULT_APPEARANCE, advanced: { dark: { glow: '#ffffff', surface: '#111111' } } })
     expect(a.advanced?.dark).toEqual({ surface: '#111111' })
+  })
+})
+
+describe('appearanceFor / cachePayload', () => {
+  it('usuário sem preferência recebe o padrão (não herda o anterior)', () => {
+    expect(appearanceFor({ appearance: null })).toEqual(DEFAULT_APPEARANCE)
+    expect(appearanceFor(null)).toEqual(DEFAULT_APPEARANCE)
+  })
+  it('cache leva os dois esquemas prontos', () => {
+    const c = cachePayload(DEFAULT_APPEARANCE)
+    expect(c.mode).toBe('system')
+    expect(c.dark.bg).toBe('#121314')
+    expect(c.light.bg).toBe('#f3f1ec')
+    expect(c.font).toContain('JetBrains Mono')
   })
 })

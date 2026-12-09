@@ -149,3 +149,13 @@ export function parseAppearance(x: unknown): Appearance {
   }
   return out
 }
+
+/** Aparência do usuário logado; sem preferência (ou inválida) → padrão, nunca a do usuário anterior. */
+export const appearanceFor = (user: { appearance?: unknown } | null): Appearance => (user?.appearance ? parseAppearance(user.appearance) : DEFAULT_APPEARANCE)
+
+export interface CachePayload { mode: Mode; dark: Tokens; light: Tokens; font: string }
+/** O que o script inline do index.html lê do localStorage para pintar antes do React. */
+export function cachePayload(a: Appearance): CachePayload {
+  const tokensFor = (s: Scheme) => ({ ...deriveTokens(a.base, s), ...a.advanced?.[s] })
+  return { mode: a.mode, dark: tokensFor('dark'), light: tokensFor('light'), font: FONTS[a.font].stack }
+}

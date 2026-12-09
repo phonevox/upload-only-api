@@ -71,7 +71,7 @@ export const errorText = (err: unknown) => (err instanceof Error ? err.message :
 // ---- Tipos das respostas do backend ----
 
 export type Role = 'user' | 'admin' | 'superadmin'
-export interface User { id: number; username: string; email: string | null; role: Role; root_path: string | null }
+export interface User { id: number; username: string; email: string | null; role: Role; root_path: string | null; appearance?: unknown }
 
 export interface RotatorConfig {
   schedulerEnabled: boolean

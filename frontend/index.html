@@ -5,7 +5,23 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <meta name="color-scheme" content="light dark" />
     <title>Painel</title>
-    <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 32 32%22%3E%3Crect width=%2232%22 height=%2232%22 rx=%228%22 fill=%22%232457d6%22/%3E%3C/svg%3E" />
+    <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 32 32%22%3E%3Crect width=%2232%22 height=%2232%22 fill=%22%23c3f26b%22/%3E%3C/svg%3E" />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;700&family=IBM+Plex+Mono:wght@400;700&family=Space+Mono:wght@400;700&display=swap" />
+    <script>
+      // Pinta a última aparência salva neste navegador antes do React montar (sem piscar o tema padrão).
+      // Formato: cachePayload() em src/theme.ts. Qualquer erro: fica o fallback do index.css.
+      try {
+        var c = JSON.parse(localStorage.getItem('uoe.appearance'))
+        var sys = matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light'
+        var scheme = c.mode === 'system' ? sys : c.mode
+        var t = c[scheme], s = document.documentElement.style
+        for (var k in t) s.setProperty('--t-' + k, t[k])
+        s.setProperty('--t-font', c.font)
+        s.colorScheme = scheme
+      } catch (e) {}
+    </script>
   </head>
   <body>
     <div id="root"></div>
