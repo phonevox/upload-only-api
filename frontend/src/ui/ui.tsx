@@ -1,5 +1,5 @@
 import { createContext, useCallback, useContext, useEffect, useId, useRef, useState, type ReactNode, type ButtonHTMLAttributes, type InputHTMLAttributes, type SelectHTMLAttributes } from 'react'
-import { IconArrowDown, IconMore, IconPlus, IconRefresh } from './icons'
+import { IconArrowDown, IconPlus, IconRefresh } from './icons'
 
 const cx = (...c: (string | false | null | undefined)[]) => c.filter(Boolean).join(' ')
 
@@ -50,12 +50,23 @@ export function Field({ label, hint, error, children }: { label: string; hint?: 
 
 const inputCls = 'h-9 w-full min-w-0 border-b-2 border-line bg-surface px-2.5 text-sm text-ink placeholder:text-muted focus:border-accent focus:outline-none aria-[invalid=true]:border-danger'
 export const Input = ({ className, ...p }: InputHTMLAttributes<HTMLInputElement>) => <input {...p} className={cx(inputCls, className)} />
-export const Select = ({ className, ...p }: SelectHTMLAttributes<HTMLSelectElement>) => <select {...p} className={cx(inputCls, 'pr-8', className)} />
+/** Select com a seta numa caixinha à direita, separada por uma borda (estilo terminal). */
+export const Select = ({ className, ...p }: SelectHTMLAttributes<HTMLSelectElement>) => (
+  <span className={cx('relative flex w-full min-w-0', className)}>
+    <select {...p} className={cx(inputCls, 'peer appearance-none pr-11 disabled:cursor-not-allowed disabled:text-muted')} />
+    <span aria-hidden="true" className="pointer-events-none absolute inset-y-0 right-0 grid w-9 place-items-center border-b-2 border-l-2 border-line text-[10px] text-link peer-focus:border-accent peer-disabled:text-muted">▼</span>
+  </span>
+)
 
 export function Checkbox({ label, hint, ...p }: InputHTMLAttributes<HTMLInputElement> & { label: string; hint?: string }) {
   return (
     <label className="flex cursor-pointer items-start gap-3 py-1">
-      <input type="checkbox" {...p} className="mt-0.5 size-4 accent-[var(--color-accent)]" />
+      {/* quadrado com contorno; marcado = quadrado cheio por dentro, com uma folga da cor do fundo */}
+      <input
+        type="checkbox"
+        {...p}
+        className="mt-0.5 size-4 shrink-0 cursor-pointer appearance-none border-2 border-accent bg-transparent checked:bg-accent checked:shadow-[inset_0_0_0_2px_var(--color-bg)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-hover disabled:cursor-not-allowed disabled:border-line disabled:checked:bg-line"
+      />
       <span className="text-sm">
         <span className="font-bold">{label}</span>
         {hint && <span className="block text-xs text-muted">{hint}</span>}
@@ -197,8 +208,9 @@ export function RowMenu({ label, actions }: { label: string; actions: RowAction[
   }
   return (
     <>
-      <button ref={btn} type="button" popoverTarget={id} aria-label={label} aria-haspopup="menu" className="px-2 py-1 text-link hover:bg-hover hover:text-hover-ink">
-        <IconMore />
+      {/* caixinha com seta, a mesma do select */}
+      <button ref={btn} type="button" popoverTarget={id} aria-label={label} aria-haspopup="menu" className="grid size-7 place-items-center border-2 border-line text-[10px] text-link hover:border-hover hover:bg-hover hover:text-hover-ink">
+        ▼
       </button>
       <div ref={menu} id={id} popover="auto" role="menu" onToggle={place} className="fixed m-0 min-w-44 bg-surface-2 p-1 text-ink">
         {actions.map((a, i) => (
@@ -365,6 +377,25 @@ export function PullToRefresh({ onRefresh, children }: { onRefresh: () => Promis
   )
 }
 
+// ---------- Grupo segmentado ----------
+/** Classes de um grupo segmentado (contorno em volta, ativo preenchido). Também servem para links, como na barra de seções. */
+export const segGroupCls = 'inline-flex flex-wrap border-2 border-accent'
+export const segItemCls = (active: boolean) =>
+  cx('px-2.5 py-0.5 text-sm whitespace-nowrap', active ? 'bg-accent font-bold text-accent-ink' : 'text-link hover:bg-hover hover:text-hover-ink hover:underline')
+
+/** Escolha única entre poucas opções, lado a lado. */
+export function Segmented<T extends string>({ label, options, value, onChange }: { label: string; options: readonly { id: T; label: string }[]; value: T; onChange: (v: T) => void }) {
+  return (
+    <div role="radiogroup" aria-label={label} className={segGroupCls}>
+      {options.map((o) => (
+        <button key={o.id} type="button" role="radio" aria-checked={value === o.id} onClick={() => onChange(o.id)} className={segItemCls(value === o.id)}>
+          {o.label}
+        </button>
+      ))}
+    </div>
+  )
+}
+
 // ---------- Layout ----------
 /** Profundidade de seção: 0 numa página comum; 1 dentro de <SectionedPage>. Os títulos descem um nível sozinhos. */
 const SectionDepth = createContext(0)
@@ -455,7 +486,8 @@ export function SectionedPage({ title, base, current, sections }: { title: strin
   return (
     <>
       <h1 className="text-sm font-bold lowercase"><span className="text-link">##</span> {title}</h1>
-      <nav aria-label={`Seções de ${title}`} className="sticky top-0 z-20 -mx-4 mt-3 mb-8 flex flex-wrap gap-1 bg-bg px-4 py-2">
+      <nav aria-label={`Seções de ${title}`} className="sticky top-0 z-20 -mx-4 mt-3 mb-8 bg-bg px-4 py-2">
+        <div className={segGroupCls}>
         {sections.map((s) => (
           <a
             key={s.id}
@@ -463,11 +495,12 @@ export function SectionedPage({ title, base, current, sections }: { title: strin
             aria-current={active === s.id ? 'location' : undefined}
             // mesmo hash não dispara hashchange: rola aqui também
             onClick={() => go(s.id, true)}
-            className={cx('px-2 py-1 text-sm hover:underline', active === s.id ? 'bg-surface-2 font-bold text-ink' : 'text-muted hover:bg-hover hover:text-hover-ink')}
+            className={segItemCls(active === s.id)}
           >
             {s.label}
           </a>
         ))}
+        </div>
       </nav>
       <SectionDepth.Provider value={1}>
         <div className="flex flex-col gap-16">

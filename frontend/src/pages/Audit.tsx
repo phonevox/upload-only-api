@@ -3,7 +3,7 @@ import { api, errorText, type AuditEvent } from '../api'
 import { actionLabel, AUDIT_CATEGORIES, formatValue, splitDetails } from '../audit'
 import { formatDateTime, formatRelative } from '../format'
 import { useResource } from '../useResource'
-import { Button, Checkbox, cx, Empty, ErrorState, Input, PageHeader, PullToRefresh, RefreshButton, Skeleton, useToast } from '../ui/ui'
+import { Button, Checkbox, Empty, ErrorState, Input, PageHeader, PullToRefresh, RefreshButton, Segmented, Skeleton, useToast } from '../ui/ui'
 
 type Page = { data: AuditEvent[]; nextCursor: number | null }
 
@@ -67,20 +67,7 @@ export function AuditPage() {
         actions={<RefreshButton onClick={() => void reload()} pending={first.loading} />}
         below={
           <div className="flex flex-col gap-3">
-            <div role="radiogroup" aria-label="Categoria" className="flex flex-wrap gap-1 bg-nav p-1">
-              {AUDIT_CATEGORIES.map((c) => (
-                <button
-                  key={c.id}
-                  type="button"
-                  role="radio"
-                  aria-checked={f.category === c.id}
-                  onClick={() => setF((x) => ({ ...x, category: c.id }))}
-                  className={cx('px-3 py-1.5 hover:underline', f.category === c.id ? 'bg-accent text-accent-ink' : 'text-muted hover:bg-hover hover:text-hover-ink')}
-                >
-                  {c.label}
-                </button>
-              ))}
-            </div>
+            <Segmented label="Categoria" options={AUDIT_CATEGORIES} value={f.category} onChange={(category) => setF((x) => ({ ...x, category }))} />
             <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
               <Checkbox checked={f.failures} onChange={(e) => setF((x) => ({ ...x, failures: e.target.checked }))} label="Só falhas" />
               <Input type="search" aria-label="Buscar por quem" placeholder="quem (pessoa ou svc:central)…" value={actorInput} onChange={(e) => setActorInput(e.target.value)} className="sm:max-w-56" />
