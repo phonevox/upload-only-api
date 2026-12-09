@@ -97,6 +97,19 @@ export interface ServiceAccount {
   revokedAt: string | null
 }
 
+/** Um evento do registro de auditoria. actor null: login com usuário inexistente ou token recusado. */
+export interface AuditEvent {
+  id: number
+  at: string
+  actorType: 'user' | 'service' | 'system'
+  actor: string | null
+  action: string
+  target: string | null
+  ok: boolean
+  ip: string | null
+  details: Record<string, unknown> | null
+}
+
 export type RunStatus = 'queued' | 'running' | 'completed' | 'failed' | 'interrupted'
 export interface RunSummary {
   id: string
