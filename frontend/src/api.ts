@@ -88,6 +88,8 @@ export interface RotatorConfig {
 export interface ServiceAccount {
   id: number
   name: string
+  /** Nome amigável, opcional; o name continua sendo a chave. */
+  displayName: string | null
   root_path: string
   description: string | null
   tokenPrefix: string

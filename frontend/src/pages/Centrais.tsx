@@ -9,6 +9,9 @@ import { Badge, Button, ConfirmDialog, Dialog, Empty, ErrorState, Field, Input, 
 type Issued = { account: ServiceAccount; token: string }
 type Confirm = { kind: 'token' | 'revoke' | 'delete'; account: ServiceAccount }
 
+/** Como a central aparece para gente: o nome de exibição, se houver. */
+const labelOf = (a: ServiceAccount) => a.displayName || a.name
+
 const CONFIRM = {
   token: { title: 'Gerar token novo?', label: 'Gerar', text: 'O token atual para de valer na hora, e a central para de mandar backup até receber o novo.' },
   revoke: { title: 'Revogar esta conta?', label: 'Revogar', text: 'A central para de mandar backup até você reativar a conta; o token continua o mesmo.' },
@@ -28,8 +31,8 @@ export function CentraisPage() {
     try {
       const base = `/v1/service-accounts/${c.account.id}`
       if (c.kind === 'token') setIssued(await api<Issued>(`${base}/token`, { method: 'POST' }))
-      else if (c.kind === 'revoke') { await api(`${base}/revoke`, { method: 'POST' }); toast(`${c.account.name} revogada.`) }
-      else { await api(base, { method: 'DELETE' }); toast(`${c.account.name} apagada.`) }
+      else if (c.kind === 'revoke') { await api(`${base}/revoke`, { method: 'POST' }); toast(`${labelOf(c.account)} revogada.`) }
+      else { await api(base, { method: 'DELETE' }); toast(`${labelOf(c.account)} apagada.`) }
       setConfirm(null)
       void list.reload({ silent: true })
     } catch (err) {
@@ -42,7 +45,7 @@ export function CentraisPage() {
   async function restore(a: ServiceAccount) {
     try {
       await api(`/v1/service-accounts/${a.id}/restore`, { method: 'POST' })
-      toast(`${a.name} reativada.`)
+      toast(`${labelOf(a)} reativada.`)
       void list.reload({ silent: true })
     } catch (err) {
       toast(errorText(err), 'danger')
@@ -52,7 +55,7 @@ export function CentraisPage() {
   const [q, setQ] = useState('')
   const all = useMemo(() => list.data?.data ?? [], [list.data])
   const needle = q.trim().toLowerCase()
-  const rows = needle ? all.filter((a) => [a.name, a.root_path, a.description ?? ''].some((v) => v.toLowerCase().includes(needle))) : all
+  const rows = needle ? all.filter((a) => [a.name, a.displayName ?? '', a.root_path, a.description ?? ''].some((v) => v.toLowerCase().includes(needle))) : all
   return (
     <PullToRefresh onRefresh={() => list.reload()}>
       <PageHeader
@@ -81,7 +84,8 @@ export function CentraisPage() {
               {rows.map((a) => (
                 <tr key={a.id}>
                   <td className="whitespace-nowrap">
-                    <b>{a.name}</b> {a.revokedAt && <Badge tone="danger">revogada</Badge>}
+                    <b>{labelOf(a)}</b> {a.revokedAt && <Badge tone="danger">revogada</Badge>}
+                    {a.displayName && <span className="block font-mono text-xs text-muted">{a.name}</span>}
                     {a.description && <span className="block text-xs text-muted">{a.description}</span>}
                   </td>
                   <td className="font-mono text-muted">{a.root_path}</td>
@@ -91,7 +95,7 @@ export function CentraisPage() {
                   </td>
                   <td className="w-px text-right">
                     <RowMenu
-                      label={`Ações de ${a.name}`}
+                      label={`Ações de ${labelOf(a)}`}
                       actions={[
                         { label: 'Editar', onSelect: () => setEditing(a) },
                         { label: 'Gerar token novo', onSelect: () => setConfirm({ kind: 'token', account: a }) },
@@ -116,7 +120,7 @@ export function CentraisPage() {
           onSaved={(res) => {
             setEditing(null)
             if ('token' in res) setIssued(res)
-            else toast(`${res.name} salva.`)
+            else toast(`${labelOf(res)} salva.`)
             void list.reload({ silent: true })
           }}
         />
@@ -124,7 +128,7 @@ export function CentraisPage() {
 
       {confirm && (
         <ConfirmDialog open title={CONFIRM[confirm.kind].title} confirmLabel={CONFIRM[confirm.kind].label} pending={pending} onCancel={() => setConfirm(null)} onConfirm={() => void act(confirm)}>
-          <b>{confirm.account.name}</b>: {CONFIRM[confirm.kind].text}
+          <b>{labelOf(confirm.account)}</b>: {CONFIRM[confirm.kind].text}
         </ConfirmDialog>
       )}
 
@@ -159,6 +163,7 @@ function AccountForm({ account, onClose, onSaved }: { account: ServiceAccount | 
   const [name, setName] = useState(account?.name ?? '')
   const [rootPath, setRootPath] = useState(account?.root_path ?? '')
   const [description, setDescription] = useState(account?.description ?? '')
+  const [displayName, setDisplayName] = useState(account?.displayName ?? '')
   const [conv, setConv] = useState({ cliente: '', contrato: '', empresa: '' })
   const [errors, setErrors] = useState<Record<string, string>>({})
   const [formError, setFormError] = useState<string | null>(null)
@@ -181,7 +186,7 @@ function AccountForm({ account, onClose, onSaved }: { account: ServiceAccount | 
     setErrors({})
     setFormError(null)
     try {
-      const body = { root_path: rootPath.trim(), description: description.trim() || null }
+      const body = { root_path: rootPath.trim(), description: description.trim() || null, displayName: displayName.trim() || null }
       const res = isNew
         ? await api<Issued>('/v1/service-accounts', { method: 'POST', json: { name: name.trim(), ...body } })
         : await api<ServiceAccount>(`/v1/service-accounts/${account.id}`, { method: 'PATCH', json: body })
@@ -198,7 +203,7 @@ function AccountForm({ account, onClose, onSaved }: { account: ServiceAccount | 
     <Dialog
       open
       onClose={onClose}
-      title={isNew ? 'nova central' : `editar ${account.name}`}
+      title={isNew ? 'nova central' : `editar ${labelOf(account)}`}
       footer={<><Button onClick={onClose}>cancelar</Button><Button variant="primary" type="submit" form="svc-form" pending={pending}>{isNew ? 'criar e ver o token' : 'salvar'}</Button></>}
     >
       <form id="svc-form" onSubmit={submit} noValidate className="flex flex-col gap-4">
@@ -215,6 +220,9 @@ function AccountForm({ account, onClose, onSaved }: { account: ServiceAccount | 
             {(f) => <Input id={f.id} aria-describedby={f.describedBy} aria-invalid={f.invalid} value={name} onChange={(e) => setName(e.target.value)} className="font-mono" spellCheck={false} autoComplete="off" />}
           </Field>
         )}
+        <Field label="Nome de exibição (opcional)" error={errors.displayName} hint="É como a central aparece no painel. O nome técnico, usado na pasta e na auditoria, não muda.">
+          {(f) => <Input id={f.id} aria-describedby={f.describedBy} aria-invalid={f.invalid} value={displayName} onChange={(e) => setDisplayName(e.target.value)} maxLength={100} placeholder="ex.: Padaria do Zé, matriz" />}
+        </Field>
         <Field label="Pasta no Drive" error={errors.root_path} hint="Os backups da central caem dentro dela.">
           {(f) => <Input id={f.id} aria-describedby={f.describedBy} aria-invalid={f.invalid} value={rootPath} onChange={(e) => setRootPath(e.target.value)} className="font-mono" spellCheck={false} autoComplete="off" />}
         </Field>
