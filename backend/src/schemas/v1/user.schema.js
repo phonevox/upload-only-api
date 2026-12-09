@@ -24,3 +24,18 @@ export const updateUserSchema = z.object({
 export const deleteUserSchema = z.object({
   username: z.string().min(1, 'User name is required')
 }).strict();
+
+// Aparência do painel por usuário (tabela UserPreference). Formato v1; ver docs do painel.
+export const APPEARANCE_TOKENS = ['bg', 'surface', 'surface-2', 'row-hover', 'nav', 'line', 'ink', 'muted', 'accent', 'accent-ink', 'hover', 'hover-ink', 'link', 'danger', 'success', 'warning', 'warning-ink'];
+
+const hex = z.string().regex(/^#[0-9a-fA-F]{6}$/, 'Use a color in the #rrggbb format').transform((s) => s.toLowerCase());
+const tokenMap = z.object(Object.fromEntries(APPEARANCE_TOKENS.map((t) => [t, hex.optional()]))).strict();
+
+export const appearanceSchema = z.object({
+  v: z.literal(1),
+  mode: z.enum(['system', 'dark', 'light']),
+  preset: z.string().regex(/^[a-z0-9-]{1,32}$/, 'Invalid preset id'),
+  base: z.object({ bgDark: hex, bgLight: hex, c30: hex, c10: hex }).strict(),
+  font: z.enum(['jetbrains-mono', 'ibm-plex-mono', 'space-mono']),
+  advanced: z.object({ dark: tokenMap.optional(), light: tokenMap.optional() }).strict().optional(),
+}).strict();
