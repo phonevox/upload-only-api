@@ -1,11 +1,11 @@
 import { z } from 'zod'
 import cron from 'node-cron'
 
-const driveId = z.string().regex(/^[\w-]{10,}$/, 'Invalid Drive folder id')
+const driveId = z.string().regex(/^[\w-]{10,}$/, 'ID de pasta do Drive inválido')
 
 export const updateRotatorConfigSchema = z.object({
   schedulerEnabled: z.boolean(),
-  cronSchedule: z.string().refine((v) => cron.validate(v), 'Invalid cron expression'),
+  cronSchedule: z.string().refine((v) => cron.validate(v), 'Expressão cron inválida'),
   rotatePeriodDays: z.number().int().min(1),
   clientsFolderId: driveId,
   configurationFolderName: z.string().min(1),

@@ -1,0 +1,124 @@
+// Cliente da API: injeta o token, traduz erros do backend para mensagens e erros por campo.
+
+const TOKEN_KEY = 'panel.token'
+export const getToken = () => localStorage.getItem(TOKEN_KEY)
+export const setToken = (t: string | null) => (t ? localStorage.setItem(TOKEN_KEY, t) : localStorage.removeItem(TOKEN_KEY))
+
+export class ApiError extends Error {
+  status: number
+  fields: Record<string, string>
+  constructor(status: number, message: string, fields: Record<string, string> = {}) {
+    super(message)
+    this.status = status
+    this.fields = fields
+  }
+}
+
+/** Formato de erro do zod (`err.format()`): { _errors: [], campo: { _errors: [...] } } */
+type ZodFormatted = { _errors?: string[] } & Record<string, unknown>
+
+function fieldErrors(formatted: ZodFormatted): Record<string, string> {
+  const out: Record<string, string> = {}
+  for (const [key, value] of Object.entries(formatted)) {
+    if (key === '_errors') continue
+    const first = (value as ZodFormatted)?._errors?.[0]
+    if (first) out[key] = first
+  }
+  return out
+}
+
+const STATUS_MESSAGES: Record<number, string> = {
+  401: 'Sua sessão expirou. Entre de novo.',
+  403: 'Você não tem permissão para isso.',
+  404: 'Não encontrado.',
+  409: 'Conflito com o estado atual.',
+}
+
+/** Disparado em 401: o app volta para o login. */
+export const UNAUTHORIZED_EVENT = 'panel:unauthorized'
+
+export async function api<T>(path: string, init: RequestInit & { json?: unknown } = {}): Promise<T> {
+  const { json, ...rest } = init
+  const headers = new Headers(rest.headers)
+  const token = getToken()
+  if (token) headers.set('Authorization', `Bearer ${token}`)
+  if (json !== undefined) headers.set('Content-Type', 'application/json')
+
+  let res: Response
+  try {
+    res = await fetch(path, { ...rest, headers, body: json !== undefined ? JSON.stringify(json) : rest.body })
+  } catch (err) {
+    if ((err as Error).name === 'AbortError') throw err
+    throw new ApiError(0, 'Não foi possível falar com o servidor. Verifique a conexão.')
+  }
+
+  if (res.status === 204) return undefined as T
+  const body = await res.json().catch(() => null)
+  if (res.ok) return body as T
+
+  if (res.status === 401 && token) window.dispatchEvent(new Event(UNAUTHORIZED_EVENT))
+  const raw = body?.error ?? body?.message
+  if (raw && typeof raw === 'object') {
+    const fields = fieldErrors(raw as ZodFormatted)
+    const general = (raw as ZodFormatted)._errors?.[0]
+    throw new ApiError(res.status, general ?? 'Revise os campos destacados.', fields)
+  }
+  throw new ApiError(res.status, typeof raw === 'string' ? raw : STATUS_MESSAGES[res.status] ?? `Erro inesperado (${res.status}).`)
+}
+
+export const errorText = (err: unknown) => (err instanceof Error ? err.message : String(err))
+
+// ---- Tipos das respostas do backend ----
+
+export type Role = 'user' | 'admin' | 'superadmin'
+export interface User { id: number; username: string; email: string | null; role: Role; root_path: string | null }
+
+export interface RotatorConfig {
+  schedulerEnabled: boolean
+  cronSchedule: string
+  rotatePeriodDays: number
+  clientsFolderId: string | null
+  configurationFolderName: string
+  manualRotate: { id: string; name: string }[]
+  concurrency: number
+}
+
+export type RunStatus = 'queued' | 'running' | 'completed' | 'failed' | 'interrupted'
+export interface RunSummary {
+  id: string
+  source: 'cron' | 'http'
+  status: RunStatus
+  requestedDryRun: boolean
+  dryRun: boolean | null
+  workerId: string | null
+  queuedAt: string
+  startedAt: string | null
+  finishedAt: string | null
+  rotables: number
+  expiredCount: number
+  deletedCount: number
+  anchoredCount: number
+  failureCount: number
+  error: string | null
+}
+
+export interface FolderSummary {
+  rotableId: string
+  rotableName: string
+  total: number
+  expired: number
+  active: number
+  anchored: number
+  anchoredFileName: string | null
+  expectedCount: number
+}
+export interface RunResult {
+  folders: FolderSummary[]
+  expired: { folder: string; fileId: string; fileName: string; createdTime: string }[]
+  anchored: { folder: string; fileName: string }[]
+  failures: { stage: string; target: string; message: string }[]
+}
+export interface RunDetail extends RunSummary { result: RunResult | null }
+
+export interface WorkerInfo { id: string; startedAt: string; lastSeenAt: string; masterDryRun: boolean; cronSchedule: string | null }
+export interface RotatorStatus { workers: WorkerInfo[]; running: RunSummary | null; queued: RunSummary[]; lastRun: RunSummary | null }
