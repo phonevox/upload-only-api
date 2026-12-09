@@ -1,4 +1,5 @@
-import { useAuth, isAdmin } from './auth'
+import { useAuth } from './auth'
+import { can, type Permission } from './permissions'
 import { href, useRoute } from './router'
 import { useAppearance } from './appearance'
 import { Button, cx, Empty, Skeleton } from './ui/ui'
@@ -11,11 +12,12 @@ import { HomePage } from './pages/Home'
 import { ContasPage } from './pages/Contas'
 import { AuditPage } from './pages/Audit'
 
-const NAV = [
+// `needs`: alguma dessas permissões mostra a aba (sem `needs`, todo mundo que entra vê)
+const NAV: { path: string; label: string; match: (r: string[]) => boolean; needs?: Permission[] }[] = [
   { path: '/', label: 'index', match: (r: string[]) => r.length === 0 },
-  { path: '/rotator', label: 'rotator', match: (r: string[]) => r[0] === 'rotator' || r[0] === 'runs' },
-  { path: '/contas', label: 'contas', match: (r: string[]) => ['contas', 'users', 'centrais'].includes(r[0]) },
-  { path: '/auditoria', label: 'auditoria', match: (r: string[]) => r[0] === 'auditoria' },
+  { path: '/rotator', label: 'rotator', match: (r: string[]) => r[0] === 'rotator' || r[0] === 'runs', needs: ['panel.view'] },
+  { path: '/contas', label: 'contas', match: (r: string[]) => ['contas', 'users', 'centrais'].includes(r[0]), needs: ['users.list', 'panel.view'] },
+  { path: '/auditoria', label: 'auditoria', match: (r: string[]) => r[0] === 'auditoria', needs: ['panel.audit'] },
   { path: '/config', label: 'config', match: (r: string[]) => ['config', 'aparencia'].includes(r[0]) },
   { path: '/sobre', label: 'sobre', match: (r: string[]) => r[0] === 'sobre' },
 ]
@@ -30,11 +32,11 @@ export function App() {
   if (checking) return <main className="mx-auto max-w-5xl p-4"><Skeleton /></main>
   if (!user) return <LoginPage />
 
-  if (!isAdmin(user)) {
+  if (!can(user, 'panel.view') && !can(user, 'users.list')) {
     return (
       <main className="mx-auto max-w-md p-4">
         <Empty title="Sem acesso ao painel" action={<Button onClick={logout}>Sair</Button>}>
-          O painel é só para admin e superadmin. A conta <b>{user.username}</b> é <b>{user.role}</b>.
+          A conta <b>{user.username}</b> não tem permissão para ver o painel. Peça para quem administra o sistema liberar.
         </Empty>
       </main>
     )
@@ -64,7 +66,7 @@ export function App() {
       </header>
       <div className="mx-auto max-w-[1100px] px-4">
         <nav aria-label="Principal" className="flex flex-wrap items-center gap-1 bg-nav p-1">
-          {NAV.map((n) => {
+          {NAV.filter((n) => !n.needs || n.needs.some((k) => can(user, k))).map((n) => {
             const active = n.match(route)
             return (
               <a

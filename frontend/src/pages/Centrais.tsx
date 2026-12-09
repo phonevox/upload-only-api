@@ -1,4 +1,6 @@
 import { useMemo, useState, type FormEvent } from 'react'
+import { useAuth } from '../auth'
+import { can } from '../permissions'
 import { api, ApiError, errorText, type ServiceAccount } from '../api'
 import { formatDateTime, formatRelative } from '../format'
 import { conventionRootPath } from '../rootPath'
@@ -20,6 +22,7 @@ const CONFIRM = {
 
 export function CentraisPage() {
   const list = useResource<{ data: ServiceAccount[] }>('/v1/service-accounts')
+  const canOperate = can(useAuth().user, 'panel.operate')
   const toast = useToast()
   const [editing, setEditing] = useState<ServiceAccount | 'new' | null>(null)
   const [issued, setIssued] = useState<Issued | null>(null)
@@ -63,7 +66,7 @@ export function CentraisPage() {
         description="Contas de serviço que as centrais usam para mandar backup. Cada uma só sobe arquivos na própria pasta e não entra no painel."
         actions={<>
           <RefreshButton onClick={() => void list.reload()} pending={list.loading} />
-          <Button variant="primary" onClick={() => setEditing('new')}><IconPlus /> Nova central</Button>
+          {canOperate && <Button variant="primary" onClick={() => setEditing('new')}><IconPlus /> Nova central</Button>}
         </>}
         below={all.length > 0 && <Input type="search" aria-label="Buscar central" placeholder="Buscar por nome, pasta ou descrição…" value={q} onChange={(e) => setQ(e.target.value)} className="sm:max-w-sm" />}
       />
@@ -73,7 +76,7 @@ export function CentraisPage() {
       ) : rows.length === 0 && needle ? (
         <Empty title={`Nenhuma central com “${q.trim()}”`} action={<Button onClick={() => setQ('')}>Limpar busca</Button>} />
       ) : rows.length === 0 ? (
-        <Empty title="Nenhuma central ainda" action={<Button onClick={() => setEditing('new')}>criar a primeira</Button>}>
+        <Empty title="Nenhuma central ainda" action={canOperate && <Button onClick={() => setEditing('new')}>criar a primeira</Button>}>
           As centrais configuradas antes disso continuam usando contas de usuário e seguem funcionando normalmente.
         </Empty>
       ) : (
@@ -94,7 +97,7 @@ export function CentraisPage() {
                     {a.lastUsedAt ? formatRelative(a.lastUsedAt) : <span className="text-muted">nunca</span>}
                   </td>
                   <td className="w-px text-right">
-                    <RowMenu
+                    {canOperate && <RowMenu
                       label={`Ações de ${labelOf(a)}`}
                       actions={[
                         { label: 'Editar', onSelect: () => setEditing(a) },
@@ -104,7 +107,7 @@ export function CentraisPage() {
                           : { label: 'Revogar', onSelect: () => setConfirm({ kind: 'revoke', account: a }), danger: true },
                         { label: 'Apagar', onSelect: () => setConfirm({ kind: 'delete', account: a }), danger: true },
                       ]}
-                    />
+                    />}
                   </td>
                 </tr>
               ))}

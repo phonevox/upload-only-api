@@ -1,3 +1,5 @@
+import { useAuth } from '../auth'
+import { can } from '../permissions'
 import { useState } from 'react'
 import { api, ApiError, errorText, type RotatorStatus, type RunSummary } from '../api'
 import { formatDateTime, formatRelative, plural } from '../format'
@@ -24,6 +26,7 @@ export function RotatorPage() {
   }, active ? 4000 : 30000)
 
   const refresh = () => Promise.all([status.reload(), runs.reload()])
+  const canRun = can(useAuth().user, 'panel.operate')
 
   return (
     <PullToRefresh onRefresh={refresh}>
@@ -33,7 +36,7 @@ export function RotatorPage() {
         actions={
           <>
             <RefreshButton onClick={() => void refresh()} pending={status.loading || runs.loading} />
-            <Button variant="primary" onClick={() => setRunOpen(true)} disabled={!status.data}>
+            <Button variant="primary" onClick={() => setRunOpen(true)} disabled={!status.data || !canRun} title={canRun ? undefined : 'Você não tem permissão para rodar o rotator.'}>
               <IconPlay /> Executar agora
             </Button>
           </>

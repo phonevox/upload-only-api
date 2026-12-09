@@ -1,3 +1,5 @@
+import { useAuth } from '../auth'
+import { can } from '../permissions'
 import { useState, type FormEvent } from 'react'
 import { flushSync } from 'react-dom'
 import { api, ApiError, errorText, type RotatorConfig, type RotatorStatus } from '../api'
@@ -68,6 +70,7 @@ function validate(d: Draft) {
 }
 
 function ConfigForm({ saved, onSaved }: { saved: RotatorConfig; onSaved: (c: RotatorConfig) => void }) {
+  const canConfigure = can(useAuth().user, 'panel.configure')
   const toast = useToast()
   const initial = toDraft(saved)
   const [d, setD] = useState(initial)
@@ -116,6 +119,8 @@ function ConfigForm({ saved, onSaved }: { saved: RotatorConfig; onSaved: (c: Rot
 
   return (
     <form onSubmit={submit} noValidate className="flex flex-col gap-8">
+      {!canConfigure && <Alert tone="accent">Você pode ver a retenção, mas não tem permissão para mudar.</Alert>}
+      <fieldset disabled={!canConfigure} className="contents">
       {formError && <Alert tone="danger"><span role="alert">{formError}</span></Alert>}
 
       {/* 1. onde: delimita tudo o que vem depois (só essas pastas são tocadas) */}
@@ -210,6 +215,7 @@ function ConfigForm({ saved, onSaved }: { saved: RotatorConfig; onSaved: (c: Rot
           </div>
         </div>
       )}
+      </fieldset>
     </form>
   )
 }

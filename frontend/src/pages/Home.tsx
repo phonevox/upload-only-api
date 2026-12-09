@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react'
 import type { RotatorConfig, RotatorStatus, RunSummary } from '../api'
 import { useAuth } from '../auth'
+import { can, type Permission } from '../permissions'
 import { describeCron } from '../cron'
 import { formatDateTime, formatRelative, plural } from '../format'
 import { href } from '../router'
@@ -10,12 +11,12 @@ import { StatusBadge } from './runs'
 
 const link = 'link'
 
-const SHORTCUTS: { path: string; label: string; what: string }[] = [
-  { path: '/rotator', label: 'rotator', what: 'executar agora, status dos workers e histórico' },
-  { path: '/contas/usuarios', label: 'usuários', what: 'quem entra no painel e na API, com papel e pasta' },
-  { path: '/contas/centrais', label: 'centrais', what: 'as contas que as centrais usam para mandar backup' },
-  { path: '/auditoria', label: 'auditoria', what: 'tudo o que aconteceu, com filtro de falhas' },
-  { path: '/config/retencao', label: 'retenção', what: 'por quanto tempo os backups das centrais ficam, e quando rotacionar' },
+const SHORTCUTS: { path: string; label: string; what: string; needs?: Permission }[] = [
+  { path: '/rotator', label: 'rotator', what: 'executar agora, status dos workers e histórico', needs: 'panel.view' },
+  { path: '/contas/usuarios', label: 'usuários', what: 'quem entra no painel e na API, com permissões e pasta', needs: 'users.list' },
+  { path: '/contas/centrais', label: 'centrais', what: 'as contas que as centrais usam para mandar backup', needs: 'panel.view' },
+  { path: '/auditoria', label: 'auditoria', what: 'tudo o que aconteceu, com filtro de falhas', needs: 'panel.audit' },
+  { path: '/config/retencao', label: 'retenção', what: 'por quanto tempo os backups das centrais ficam, e quando rotacionar', needs: 'panel.view' },
   { path: '/config/aparencia', label: 'aparência', what: 'suas cores e o modo escuro/claro' },
 ]
 
@@ -75,23 +76,24 @@ function Summary({ s, c }: { s: RotatorStatus; c: RotatorConfig | undefined }) {
 
 export function HomePage() {
   const { user } = useAuth()
-  const status = useResource<RotatorStatus>('/v1/rotator/status')
-  const config = useResource<RotatorConfig>('/v1/rotator/config')
+  const sees = can(user, 'panel.view')
+  const status = useResource<RotatorStatus>(sees ? '/v1/rotator/status' : null)
+  const config = useResource<RotatorConfig>(sees ? '/v1/rotator/config' : null)
   useInterval(() => status.reload(), 15000)
 
   return (
     <div className="flex flex-col gap-8">
-      <PageHeader title={`olá, ${user?.username ?? ''}`} description={`Você entrou como ${user?.role}.`} />
+      <PageHeader title={`olá, ${user?.username ?? ''}`} description={user?.role === 'superadmin' ? 'Você entrou como superadmin.' : user?.custom ? 'Você entrou com permissões personalizadas.' : `Você entrou como ${user?.role}.`} />
 
-      <section>
+      {sees && <section>
         <h2 className="mb-2 text-sm font-bold"><span className="text-link">##</span> resumo</h2>
         {status.error ? <ErrorState error={status.error} onRetry={status.reload} /> : status.data ? <Summary s={status.data} c={config.data} /> : <Skeleton />}
-      </section>
+      </section>}
 
       <section>
         <h2 className="mb-2 text-sm font-bold"><span className="text-link">##</span> atalhos</h2>
         <ul className="[&>li:nth-child(even)]:bg-surface-2 [&>li:nth-child(odd)]:bg-surface">
-          {SHORTCUTS.map((s) => (
+          {SHORTCUTS.filter((s) => !s.needs || can(user, s.needs)).map((s) => (
             <li key={s.path}>
               <a href={href(s.path)} className="group flex flex-wrap gap-x-4 px-3.5 py-2.5 hover:bg-hover hover:text-hover-ink">
                 <span className="w-28 text-link group-hover:text-hover-ink group-hover:underline">{s.label} →</span>

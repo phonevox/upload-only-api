@@ -1,16 +1,15 @@
+import { useAuth } from '../auth'
+import { can } from '../permissions'
 import { SectionedPage } from '../ui/ui'
 import { CentraisPage } from './Centrais'
 import { UsersPage } from './Users'
 
 /** Pessoas e centrais numa página só, cada uma na sua seção. */
-export const ContasPage = ({ section }: { section?: string }) => (
-  <SectionedPage
-    title="contas"
-    base="/contas"
-    current={section}
-    sections={[
-      { id: 'usuarios', label: 'usuários', node: <UsersPage /> },
-      { id: 'centrais', label: 'centrais', node: <CentraisPage /> },
-    ]}
-  />
-)
+export function ContasPage({ section }: { section?: string }) {
+  const { user } = useAuth()
+  const sections = [
+    can(user, 'users.list') && { id: 'usuarios', label: 'usuários', node: <UsersPage /> },
+    can(user, 'panel.view') && { id: 'centrais', label: 'centrais', node: <CentraisPage /> },
+  ].filter((s) => !!s)
+  return <SectionedPage title="contas" base="/contas" current={sections.some((s) => s.id === section) ? section : undefined} sections={sections} />
+}

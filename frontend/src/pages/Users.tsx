@@ -2,7 +2,8 @@ import { useState, type FormEvent } from 'react'
 import { api, ApiError, errorText, type Role, type User } from '../api'
 import { useAuth } from '../auth'
 import { useResource } from '../useResource'
-import { Badge, Button, ConfirmDialog, Dialog, Empty, ErrorState, Field, Input, PageHeader, PullToRefresh, RefreshButton, RowMenu, Select, Skeleton, useToast, type RowAction } from '../ui/ui'
+import { Badge, Button, Checkbox, ConfirmDialog, Dialog, Empty, ErrorState, Field, Input, PageHeader, PullToRefresh, RefreshButton, RowMenu, Select, Skeleton, useToast, type RowAction } from '../ui/ui'
+import { can, DEPENDS_ON, PERMISSION_GROUPS, PERMISSIONS, PRESETS, presetOf, withDependencies, type Permission } from '../permissions'
 import { IconFolder, IconMail, IconPlus, IconShield } from '../ui/icons'
 
 const ROLE_LABEL: Record<Role, string> = { user: 'Usuário', admin: 'Admin', superadmin: 'Superadmin' }
@@ -18,10 +19,12 @@ export function UsersPage() {
   const [removePending, setRemovePending] = useState(false)
 
   const isSuper = me?.role === 'superadmin'
-  // só superadmin mexe em superadmin (o backend também barra)
-  // root (do seed) é protegido: só ele se edita, ninguém apaga; ninguém apaga a si mesmo
+  // espelho do backend: root só se edita; superadmin só por superadmin; senão o alvo não pode ter nada que você não tem
   const isRoot = (u: User) => u.username === ROOT
-  const canManage = (u: User) => (isRoot(u) ? me?.username === ROOT : isSuper || u.role !== 'superadmin')
+  const canManage = (u: User) =>
+    isRoot(u) ? me?.username === ROOT
+      : u.role === 'superadmin' ? isSuper
+      : u.permissions.every((p) => me?.permissions.includes(p))
 
   const needle = q.trim().toLowerCase()
   const list = (users.data?.data ?? [])
@@ -29,8 +32,8 @@ export function UsersPage() {
     .sort((a, b) => a.username.localeCompare(b.username))
 
   const actionsFor = (u: User): RowAction[] => [
-    { label: 'Editar', onSelect: () => setEditing(u), disabled: !canManage(u) },
-    { label: 'Apagar', danger: true, onSelect: () => setRemoving(u), disabled: !canManage(u) || isRoot(u) || u.username === me?.username },
+    { label: 'Editar', onSelect: () => setEditing(u), disabled: !can(me, 'users.edit') || !canManage(u) },
+    { label: 'Apagar', danger: true, onSelect: () => setRemoving(u), disabled: !can(me, 'users.delete') || !canManage(u) || isRoot(u) || u.username === me?.username },
   ]
 
   async function remove() {
@@ -57,7 +60,7 @@ export function UsersPage() {
         actions={
           <>
             <RefreshButton onClick={() => void users.reload()} pending={users.loading} />
-            <Button variant="primary" onClick={() => setEditing('new')}><IconPlus /> Novo usuário</Button>
+            {can(me, 'users.create') && <Button variant="primary" onClick={() => setEditing('new')}><IconPlus /> Novo usuário</Button>}
           </>
         }
         below={users.data && users.data.data.length > 0 && <Input type="search" aria-label="Buscar usuário" placeholder="Buscar por nome ou email…" value={q} onChange={(e) => setQ(e.target.value)} className="sm:max-w-sm" />}
@@ -67,7 +70,7 @@ export function UsersPage() {
         needle ? (
           <Empty title={`Nenhum usuário com “${q.trim()}”`} action={<Button onClick={() => setQ('')}>Limpar busca</Button>} />
         ) : (
-          <Empty title="Nenhum usuário" action={<Button variant="primary" onClick={() => setEditing('new')}>Criar usuário</Button>} />
+          <Empty title="Nenhum usuário" action={can(me, 'users.create') && <Button variant="primary" onClick={() => setEditing('new')}>Criar usuário</Button>} />
         )
       ) : (
         <ul className="[&>li:nth-child(even)]:bg-surface-2 [&>li:nth-child(odd)]:bg-surface">
@@ -78,8 +81,9 @@ export function UsersPage() {
       )}
 
       <UserDialog
+        key={editing === 'new' ? 'new' : editing?.username ?? 'none'}
         target={editing}
-        isSuper={isSuper}
+        me={me}
         onClose={() => setEditing(null)}
         onSaved={(msg) => {
           setEditing(null)
@@ -109,7 +113,7 @@ function UserRow({ user: u, isMe, locked, actions }: { user: User; isMe: boolean
           {isMe && <span className="sr-only">(você)</span>}
         </span>
         <span className="flex min-w-0 flex-1 flex-wrap items-center gap-x-4 gap-y-1 text-sm text-muted">
-          <span className="flex items-center gap-1.5"><IconShield className="size-3.5" aria-label="Papel" /><Badge tone={ROLE_TONE[u.role]}>{ROLE_LABEL[u.role]}</Badge></span>
+          <span className="flex items-center gap-1.5"><IconShield className="size-3.5" aria-label="Papel" /><Badge tone={u.custom ? 'neutral' : ROLE_TONE[u.role]}>{u.custom ? 'Personalizado' : ROLE_LABEL[u.role]}</Badge></span>
           {u.email && <span className="flex min-w-0 items-center gap-1.5"><IconMail className="size-3.5 shrink-0" aria-label="Email" /><span className="truncate">{u.email}</span></span>}
           {u.root_path && <span className="flex min-w-0 items-center gap-1.5"><IconFolder className="size-3.5 shrink-0" aria-label="Pasta raiz" /><span className="truncate font-mono text-xs">{u.root_path}</span></span>}
         </span>
@@ -121,22 +125,56 @@ function UserRow({ user: u, isMe, locked, actions }: { user: User; isMe: boolean
 
 const ROOT = 'root'
 
-function UserDialog({ target, isSuper, onClose, onSaved }: { target: User | 'new' | null; isSuper: boolean; onClose: () => void; onSaved: (msg: string) => void }) {
+type Choice = Role | 'custom'
+const choiceOf = (u: User | null): Choice => (!u ? 'user' : u.role === 'superadmin' ? 'superadmin' : presetOf(u.permissions) ?? 'custom')
+/** Bases que alguma marcada depende: ficam travadas enquanto a dependente estiver marcada. */
+const lockedBases = (perms: Permission[]) => new Set(perms.map((p) => DEPENDS_ON[p]).filter(Boolean) as Permission[])
+
+function UserDialog({ target, me, onClose, onSaved }: { target: User | 'new' | null; me: User | null; onClose: () => void; onSaved: (msg: string) => void }) {
   const isNew = target === 'new'
   const u = isNew ? null : target
+  const isSuper = me?.role === 'superadmin'
+  const isSelf = !!u && u.username === me?.username
+  const [choice, setChoice] = useState<Choice>(() => choiceOf(u))
+  const [perms, setPerms] = useState<Permission[]>(() => withDependencies(u?.permissions ?? PRESETS.user))
   const [errors, setErrors] = useState<Record<string, string>>({})
   const [formError, setFormError] = useState<string | null>(null)
   const [pending, setPending] = useState(false)
   const close = () => { setErrors({}); setFormError(null); onClose() }
 
+  const pick = (c: Choice) => {
+    setChoice(c)
+    if (c === 'superadmin') setPerms([...PERMISSIONS])
+    else if (c !== 'custom') setPerms([...PRESETS[c]])
+  }
+  const toggle = (k: Permission, on: boolean) => {
+    const next = on ? withDependencies([...perms, k]) : perms.filter((p) => p !== k)
+    setPerms(next)
+    setChoice(presetOf(next) ?? 'custom')
+  }
+  const locked = lockedBases(perms)
+  // travas que valem para todas as caixas já são explicadas no campo de cima; aqui só o motivo de cada caixa
+  const allLocked = isSelf || choice === 'superadmin'
+  const boxState = (k: Permission, soon?: boolean): { disabled: boolean; hint?: string } => {
+    if (soon) return { disabled: true, hint: 'Em breve.' }
+    if (allLocked) return { disabled: true }
+    if (!me?.permissions.includes(k)) return { disabled: true, hint: 'Você não tem essa permissão.' }
+    if (locked.has(k)) return { disabled: true, hint: 'Outra marcada depende desta.' }
+    return { disabled: false }
+  }
+
   async function submit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault()
     const f = new FormData(e.currentTarget)
     const val = (k: string) => String(f.get(k) ?? '').trim()
-    const body: Record<string, string> = {}
+    const body: Record<string, unknown> = {}
     if (isNew) body.username = val('username')
     if (val('password')) body.password = String(f.get('password'))
-    if (f.has('role')) body.role = val('role') // root: papel travado (select desabilitado não vai no form)
+    if (!isSelf) {
+      // personalizado guarda o papel de origem (ou "user") e a lista; atalho manda o papel e a lista dele
+      body.role = choice === 'custom' ? (u && u.role !== 'superadmin' ? u.role : 'user') : choice
+      if (choice !== 'superadmin') body.permissions = perms
+    }
     if (val('email') || !isNew) body.email = val('email')
     if (val('root_path') || !isNew) body.root_path = val('root_path')
     // edição: campos vazios que já estavam vazios não vão; a API não aceita string vazia
@@ -149,7 +187,7 @@ function UserDialog({ target, isSuper, onClose, onSaved }: { target: User | 'new
       if (isNew) await api('/v1/users/register', { method: 'POST', json: body })
       else await api(`/v1/users/${encodeURIComponent(u!.username)}`, { method: 'PATCH', json: body })
       setErrors({})
-      onSaved(isNew ? `Usuário ${body.username} criado.` : `Usuário ${u!.username} atualizado.`)
+      onSaved(isNew ? `Usuário ${String(body.username)} criado.` : `Usuário ${u!.username} atualizado.`)
     } catch (err) {
       if (err instanceof ApiError) setErrors(err.fields)
       setFormError(err instanceof ApiError && err.status === 409 ? err.message.replace('User already exists', 'Já existe um usuário com esse nome ou email.').replace('Email already in use', 'Esse email já é de outro usuário.') : errorText(err))
@@ -176,21 +214,46 @@ function UserDialog({ target, isSuper, onClose, onSaved }: { target: User | 'new
         <Field label={isNew ? 'Senha' : 'Nova senha'} error={errors.password} hint={isNew ? 'Pelo menos 6 caracteres.' : 'Deixe vazio para manter a atual.'}>
           {(x) => <Input id={x.id} aria-describedby={x.describedBy} aria-invalid={x.invalid} name="password" type="password" minLength={6} required={isNew} autoComplete="new-password" />}
         </Field>
-        <Field label="Papel" error={errors.role} hint={u?.username === ROOT ? 'A conta root é sempre superadmin.' : isSuper ? undefined : 'Só um superadmin cria outro superadmin.'}>
-          {(x) => (
-            <Select id={x.id} aria-describedby={x.describedBy} aria-invalid={x.invalid} name="role" defaultValue={u?.role ?? 'user'} disabled={u?.username === ROOT}>
-              <option value="user">Usuário: só faz upload</option>
-              <option value="admin">Admin: upload e painel</option>
-              {isSuper && <option value="superadmin">Superadmin: tudo</option>}
-            </Select>
-          )}
-        </Field>
         <Field label="Email (opcional)" error={errors.email}>
           {(x) => <Input id={x.id} aria-describedby={x.describedBy} aria-invalid={x.invalid} name="email" type="email" defaultValue={u?.email ?? ''} autoComplete="off" />}
         </Field>
         <Field label="Pasta raiz no Drive (opcional)" error={errors.root_path} hint="Os uploads dessa conta ficam dentro dessa pasta, por exemplo /clientes/acme.">
           {(x) => <Input id={x.id} aria-describedby={x.describedBy} aria-invalid={x.invalid} name="root_path" defaultValue={u?.root_path ?? ''} className="font-mono" spellCheck={false} autoComplete="off" />}
         </Field>
+        <Field
+          label="Permissões"
+          error={errors.role ?? errors.permissions}
+          hint={u?.username === ROOT ? 'A conta root é sempre superadmin.' : isSelf ? 'Você não muda as próprias permissões.' : 'O atalho marca as caixas de um jeito pronto; mexer numa caixa vira personalizado.'}
+        >
+          {(x) => (
+            <Select id={x.id} aria-describedby={x.describedBy} aria-invalid={x.invalid} value={choice} onChange={(e) => pick(e.target.value as Choice)} disabled={isSelf || u?.username === ROOT}>
+              <option value="user">Usuário: só envia arquivos</option>
+              <option value="admin">Admin: painel e usuários</option>
+              {(isSuper || choice === 'superadmin') && <option value="superadmin">Superadmin: tudo, inclusive outros superadmins</option>}
+              {choice === 'custom' && <option value="custom">Personalizado</option>}
+            </Select>
+          )}
+        </Field>
+        <div className="grid gap-4 sm:grid-cols-3">
+          {PERMISSION_GROUPS.map((g) => (
+            <fieldset key={g.title} className="flex flex-col">
+              <legend className="mb-1 text-xs font-bold text-muted uppercase">{g.title}</legend>
+              {g.items.map((it) => {
+                const st = boxState(it.key, it.soon)
+                return (
+                  <Checkbox
+                    key={it.key}
+                    label={it.label}
+                    hint={st.hint}
+                    checked={!it.soon && perms.includes(it.key)}
+                    disabled={st.disabled}
+                    onChange={(e) => toggle(it.key, e.target.checked)}
+                  />
+                )
+              })}
+            </fieldset>
+          ))}
+        </div>
       </form>
     </Dialog>
   )

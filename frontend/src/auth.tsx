@@ -47,4 +47,4 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   return <AuthCtx.Provider value={{ user, checking, login, logout }}>{children}</AuthCtx.Provider>
 }
 
-export const isAdmin = (u: User | null) => u?.role === 'admin' || u?.role === 'superadmin'
+
