@@ -7,6 +7,7 @@ import { RotatorPage } from './pages/Rotator'
 import { RunPage } from './pages/Run'
 import { ConfigPage } from './pages/Config'
 import { UsersPage } from './pages/Users'
+import { AppearancePage } from './pages/Appearance'
 
 const NAV = [
   { path: '/', label: 'rotator', match: (r: string[]) => r.length === 0 || r[0] === 'runs' },
@@ -46,6 +47,7 @@ export function App() {
   else if (route[0] === 'runs' && route[1]) page = <RunPage id={route[1]} />
   else if (route[0] === 'config') page = <ConfigPage />
   else if (route[0] === 'users') page = <UsersPage />
+  else if (route[0] === 'aparencia') page = <AppearancePage />
   else page = <Empty title="Página não encontrada" action={<a className="text-link hover:bg-hover hover:text-hover-ink hover:underline" href={href('/')}>[ir para o início]</a>} />
 
   const mode = MODE_LABEL[active.mode]
