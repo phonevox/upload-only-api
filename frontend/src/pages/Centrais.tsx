@@ -213,23 +213,24 @@ function AccountForm({ account, onClose, onSaved }: { account: ServiceAccount | 
         {isNew && (
           <fieldset className="grid gap-2 sm:grid-cols-3">
             <legend className="mb-1 text-sm text-muted">No padrão do pvx (opcional): preenche o nome e a pasta</legend>
-            <Input aria-label="ID do cliente" placeholder="cliente" value={conv.cliente} onChange={(e) => setConvField('cliente', e.target.value)} />
-            <Input aria-label="ID do contrato" placeholder="contrato" value={conv.contrato} onChange={(e) => setConvField('contrato', e.target.value)} />
-            <Input aria-label="Empresa" placeholder="empresa" value={conv.empresa} onChange={(e) => setConvField('empresa', e.target.value)} />
+            {/* com "ex.:" no placeholder, o rótulo visível é o que diz o que é cada campo */}
+            <Field label="Cliente">{(f) => <Input id={f.id} placeholder="ex.: acme" value={conv.cliente} onChange={(e) => setConvField('cliente', e.target.value)} />}</Field>
+            <Field label="Contrato">{(f) => <Input id={f.id} placeholder="ex.: 001" value={conv.contrato} onChange={(e) => setConvField('contrato', e.target.value)} />}</Field>
+            <Field label="Empresa">{(f) => <Input id={f.id} placeholder="ex.: 002" value={conv.empresa} onChange={(e) => setConvField('empresa', e.target.value)} />}</Field>
           </fieldset>
         )}
         <div className={isNew ? 'grid gap-4 sm:grid-cols-2' : 'contents'}>
         {isNew && (
           <Field label="Nome" error={errors.name} help="Letras minúsculas, números e -. É o que identifica a central na pasta e na auditoria, e não dá para mudar depois.">
-            {(f) => <Input id={f.id} aria-describedby={f.describedBy} aria-invalid={f.invalid} value={name} onChange={(e) => setName(e.target.value)} className="font-mono" spellCheck={false} autoComplete="off" />}
+            {(f) => <Input id={f.id} aria-describedby={f.describedBy} aria-invalid={f.invalid} value={name} onChange={(e) => setName(e.target.value)} placeholder="ex.: acme-telecom" className="font-mono" spellCheck={false} autoComplete="off" />}
           </Field>
         )}
         <Field label="Nome de exibição (opcional)" error={errors.displayName}>
-          {(f) => <Input id={f.id} aria-describedby={f.describedBy} aria-invalid={f.invalid} value={displayName} onChange={(e) => setDisplayName(e.target.value)} maxLength={100} placeholder="ex.: Padaria do Zé, matriz" />}
+          {(f) => <Input id={f.id} aria-describedby={f.describedBy} aria-invalid={f.invalid} value={displayName} onChange={(e) => setDisplayName(e.target.value)} maxLength={100} placeholder="ex.: ACME Telecom" />}
         </Field>
         </div>
         <Field label="Pasta no Drive" error={errors.root_path} hint="Os backups da central caem dentro dela.">
-          {(f) => <Input id={f.id} aria-describedby={f.describedBy} aria-invalid={f.invalid} value={rootPath} onChange={(e) => setRootPath(e.target.value)} className="font-mono" spellCheck={false} autoComplete="off" />}
+          {(f) => <Input id={f.id} aria-describedby={f.describedBy} aria-invalid={f.invalid} value={rootPath} onChange={(e) => setRootPath(e.target.value)} placeholder="ex.: clientes/acmetelecom" className="font-mono" spellCheck={false} autoComplete="off" />}
         </Field>
         <Field label="Descrição (opcional)" error={errors.description}>
           {(f) => <Input id={f.id} aria-describedby={f.describedBy} aria-invalid={f.invalid} value={description} onChange={(e) => setDescription(e.target.value)} placeholder="ex.: central da matriz, Issabel" />}
