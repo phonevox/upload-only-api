@@ -25,11 +25,9 @@ async function main() {
         }
     })
 
-    console.log('\n✅ Usuário root criado:')
-    console.log(`👤 Username: ${user.username}`)
-    console.log(`🔐 Password: ${rawPassword}`)
-    console.log(`🧾 Role: ${user.role}`)
-    console.log(`🪪 Token: ${user.token}\n`)
+    // nunca imprime senha nem token: o log do container fica visível no painel do Dokploy/Docker
+    const from = process.env.DATABASE_ROOT_PASSWORD ? 'DATABASE_ROOT_PASSWORD' : 'padrão "root" (troque já)'
+    console.log(`✅ Usuário root criado (superadmin). Senha: ${from}.`)
 }
 
 main()

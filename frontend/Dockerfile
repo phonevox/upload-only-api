@@ -8,7 +8,7 @@ RUN pnpm build
 
 FROM nginx:1.27-alpine
 # API_UPSTREAM: onde está a API (outro container, ou outra máquina). O nginx repassa /v1 para lá.
-ENV API_UPSTREAM=http://backend:3000
+ENV API_UPSTREAM=http://uoe-backend:3000
 COPY nginx.conf.template /etc/nginx/templates/default.conf.template
 COPY --from=build /app/dist /usr/share/nginx/html
 # controle de acesso por IP (PANEL_ALLOWED_IPS); roda antes do nginx subir
