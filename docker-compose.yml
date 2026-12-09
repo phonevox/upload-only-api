@@ -41,6 +41,11 @@ services:
 
   backend:
     <<: *backend
+    # nome só do UOE: o painel também fica na rede compartilhada do Dokploy, onde outros
+    # projetos podem ter um serviço "backend". Com o nome genérico, o nginx acharia o deles.
+    networks:
+      default:
+        aliases: [uoe-backend]
     environment:
       APP_MODE: all
       FASTIFY_PORT: 3000
@@ -75,7 +80,7 @@ services:
     build: ./frontend
     restart: unless-stopped
     environment:
-      API_UPSTREAM: http://backend:3000
+      API_UPSTREAM: http://uoe-backend:3000
       # IPs/CIDRs que podem abrir o painel e a API (espaço ou vírgula). Vazio: aberto para todos.
       # O /v1/upload fica sempre aberto (as centrais mandam backup de fora).
       PANEL_ALLOWED_IPS: ${PANEL_ALLOWED_IPS:-}
