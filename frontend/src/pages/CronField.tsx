@@ -21,7 +21,7 @@ export function CronField({ value, onChange, error, extra }: { value: string; on
   if (advanced || !simple) {
     return (
       <Field
-        label="Horário (cron)"
+        label="Horário da rotação (cron)"
         error={error}
         hint={<>{simple ? <>Ou seja, {describeCron(value)}. </> : <>Escreva em cron, no fuso horário do worker; por exemplo, <code>30 7 * * *</code> roda todo dia às 07:30. </>}{extra} {toggle}</>}
       >
@@ -36,7 +36,7 @@ export function CronField({ value, onChange, error, extra }: { value: string; on
     set(k === 'hourly' ? { kind: 'hourly', every: 6, minute: 0 } : { kind: k, time, days: k === 'weekly' ? [1, 2, 3, 4, 5] : [] })
 
   return (
-    <Field label="Horário" error={error} hint={toggle}>
+    <Field label="Horário da rotação" error={error} hint={<>É quando a rotação automática roda. {toggle}</>}>
       {(f) => (
         <div className="flex flex-wrap items-center gap-2">
           <Select id={f.id} aria-describedby={f.describedBy} aria-invalid={f.invalid} value={simple.kind} onChange={(e) => changeFreq(e.target.value as Freq)} className="!w-auto">

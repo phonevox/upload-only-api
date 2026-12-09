@@ -118,34 +118,34 @@ function ConfigForm({ saved, onSaved }: { saved: RotatorConfig; onSaved: (c: Rot
     <form onSubmit={submit} noValidate className="flex flex-col gap-8">
       {formError && <Alert tone="danger"><span role="alert">{formError}</span></Alert>}
 
-      <Card title="Agendamento">
+      <Card title="Retenção">
         <div className="flex flex-col gap-4">
           <Checkbox checked={d.schedulerEnabled} onChange={(e) => set('schedulerEnabled', e.target.checked)} label="Rotacionar arquivos automaticamente" hint="Quando ativo, apaga os arquivos mais antigos de cada pasta no horário abaixo, seguindo a política de retenção." />
-          <CronField
-            value={d.cronSchedule}
-            onChange={(v) => set('cronSchedule', v)}
-            error={err('cronSchedule')}
-          />
-        </div>
-      </Card>
-
-      <Card title="Retenção">
-        <div className="grid gap-4 sm:grid-cols-2">
-          <Field label="Guardar backups por (dias)" error={err('rotatePeriodDays')} hint="Backups mais velhos que isso são apagados na próxima rotação.">
-            {(f) => <Input id={f.id} aria-describedby={f.describedBy} aria-invalid={f.invalid} type="number" inputMode="numeric" min={1} value={d.rotatePeriodDays} onChange={(e) => set('rotatePeriodDays', e.target.value)} />}
-          </Field>
-          <Field label="Pedidos ao Drive em paralelo" error={err('concurrency')} hint="Entre 1 e 20: mais deixa a limpeza rápida, mas o Drive pode começar a recusar.">
-            {(f) => <Input id={f.id} aria-describedby={f.describedBy} aria-invalid={f.invalid} type="number" inputMode="numeric" min={1} max={20} value={d.concurrency} onChange={(e) => set('concurrency', e.target.value)} />}
-          </Field>
-          <div className="sm:col-span-2">
-            <Checkbox
-              checked={d.keepLastFile}
-              onChange={(e) => set('keepLastFile', e.target.checked)}
-              label="Manter ao menos um arquivo"
-              hint={d.keepLastFile ? 'Mesmo que tudo na pasta já tenha passado do prazo, o backup mais recente fica.' : 'Desmarcado, uma pasta em que tudo passou do prazo fica vazia depois da rotação.'}
+          {/* desligada a rotação automática, o horário não vale: fica travado (o valor salvo continua) */}
+          <fieldset disabled={!d.schedulerEnabled} className="min-w-0 disabled:opacity-50">
+            <CronField
+              value={d.cronSchedule}
+              onChange={(v) => set('cronSchedule', v)}
+              error={err('cronSchedule')}
             />
+          </fieldset>
+          <div className="grid gap-4 sm:grid-cols-2">
+            <Field label="Guardar backups por (dias)" error={err('rotatePeriodDays')} hint="Backups mais velhos que isso são apagados na próxima rotação.">
+              {(f) => <Input id={f.id} aria-describedby={f.describedBy} aria-invalid={f.invalid} type="number" inputMode="numeric" min={1} value={d.rotatePeriodDays} onChange={(e) => set('rotatePeriodDays', e.target.value)} />}
+            </Field>
+            <Field label="Pedidos ao Drive em paralelo" error={err('concurrency')} hint="Entre 1 e 20: mais deixa a limpeza rápida, mas o Drive pode começar a recusar.">
+              {(f) => <Input id={f.id} aria-describedby={f.describedBy} aria-invalid={f.invalid} type="number" inputMode="numeric" min={1} max={20} value={d.concurrency} onChange={(e) => set('concurrency', e.target.value)} />}
+            </Field>
+            <div className="sm:col-span-2">
+              <Checkbox
+                checked={d.keepLastFile}
+                onChange={(e) => set('keepLastFile', e.target.checked)}
+                label="Manter ao menos um arquivo"
+                hint={d.keepLastFile ? 'Mesmo que tudo na pasta já tenha passado do prazo, o backup mais recente fica.' : 'Desmarcado, uma pasta em que tudo passou do prazo fica vazia depois da rotação.'}
+              />
+            </div>
           </div>
-        </div>
+          </div>
       </Card>
 
       <Card title="Pastas">
