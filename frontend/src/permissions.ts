@@ -39,19 +39,19 @@ export function presetOf(list: readonly string[]): 'user' | 'admin' | null {
   return null
 }
 
-export const PERMISSION_GROUPS: { title: string; items: { key: Permission; label: string; soon?: boolean }[] }[] = [
+export const PERMISSION_GROUPS: { title: string; items: { key: Permission; label: string; hint?: string; soon?: boolean }[] }[] = [
   { title: 'API', items: [
-    { key: 'upload', label: 'Enviar arquivos' },
-    { key: 'download', label: 'Baixar arquivos', soon: true },
+    { key: 'upload', label: 'Enviar' },
+    { key: 'download', label: 'Baixar', soon: true },
   ] },
   { title: 'Painel', items: [
-    { key: 'panel.view', label: 'Ver o painel' },
-    { key: 'panel.audit', label: 'Ver a auditoria' },
-    { key: 'panel.operate', label: 'Rodar o rotator e mexer nas centrais' },
-    { key: 'panel.configure', label: 'Mudar a retenção' },
+    { key: 'panel.view', label: 'Ver' },
+    { key: 'panel.audit', label: 'Auditoria' },
+    { key: 'panel.operate', label: 'Operar', hint: 'Rodar o rotator e mexer nas centrais.' },
+    { key: 'panel.configure', label: 'Configurar', hint: 'Mudar a retenção.' },
   ] },
   { title: 'Usuários', items: [
-    { key: 'users.list', label: 'Ver a lista' },
+    { key: 'users.list', label: 'Listar' },
     { key: 'users.create', label: 'Criar' },
     { key: 'users.edit', label: 'Editar' },
     { key: 'users.delete', label: 'Apagar' },

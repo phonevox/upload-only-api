@@ -151,7 +151,7 @@ export function ToastProvider({ children }: { children: ReactNode }) {
 
 // ---------- Diálogo (nativo: foco preso, Esc fecha) ----------
 /** sticky: só fecha pelos botões do rodapé (sem Esc, clique fora ou [x]); para conteúdo que não pode se perder. */
-export function Dialog({ open, onClose, title, children, footer, sticky }: { open: boolean; onClose: () => void; title: string; children: ReactNode; footer?: ReactNode; sticky?: boolean }) {
+export function Dialog({ open, onClose, title, children, footer, sticky, wide }: { open: boolean; onClose: () => void; title: string; children: ReactNode; footer?: ReactNode; sticky?: boolean; wide?: boolean }) {
   const ref = useRef<HTMLDialogElement>(null)
   const titleId = useId()
   useEffect(() => {
@@ -167,7 +167,7 @@ export function Dialog({ open, onClose, title, children, footer, sticky }: { ope
       onClose={onClose}
       onCancel={(e) => sticky && e.preventDefault()}
       onClick={(e) => !sticky && e.target === ref.current && onClose()}
-      className="m-auto w-[min(32rem,calc(100vw-1.5rem))] bg-surface-2 p-0 text-ink"
+      className={cx('m-auto bg-surface-2 p-0 text-ink', wide ? 'w-[min(46rem,calc(100vw-1.5rem))]' : 'w-[min(32rem,calc(100vw-1.5rem))]')}
     >
       {open && (
         <div className="flex max-h-[85dvh] flex-col">

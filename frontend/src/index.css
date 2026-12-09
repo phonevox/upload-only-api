@@ -28,6 +28,8 @@
 }
 
 :root { color-scheme: light dark; scrollbar-gutter: stable; }
+/* barra de rolagem fina e chapada, nas cores do tema (a nativa destoa do resto) */
+* { scrollbar-width: thin; scrollbar-color: var(--color-line) transparent; }
 html, body { overscroll-behavior-y: contain; } /* bloqueia o pull-to-refresh nativo; o nosso substitui */
 body { @apply bg-bg text-ink font-mono text-sm antialiased; }
 :focus-visible { outline: 2px solid var(--color-accent); outline-offset: 2px; }

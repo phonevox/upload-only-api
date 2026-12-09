@@ -200,12 +200,14 @@ function UserDialog({ target, me, onClose, onSaved }: { target: User | 'new' | n
   return (
     <Dialog
       open={target !== null}
+      wide
       onClose={close}
       title={isNew ? 'Novo usuário' : `Editar ${u?.username ?? ''}`}
       footer={<><Button onClick={close}>Cancelar</Button><Button type="submit" form={formId} variant="primary" pending={pending}>{isNew ? 'Criar' : 'Salvar'}</Button></>}
     >
       <form id={formId} onSubmit={submit} className="flex flex-col gap-4" key={isNew ? 'new' : u?.username}>
         {formError && <p role="alert" className="text-sm text-danger">{formError}</p>}
+        <div className="grid gap-4 sm:grid-cols-2">
         {isNew && (
           <Field label="Usuário" error={errors.username} hint="Letras, números, _ e -.">
             {(x) => <Input id={x.id} aria-describedby={x.describedBy} aria-invalid={x.invalid} name="username" required pattern="[a-zA-Z0-9_\-]+" autoCapitalize="none" spellCheck={false} autoComplete="off" />}
@@ -220,6 +222,7 @@ function UserDialog({ target, me, onClose, onSaved }: { target: User | 'new' | n
         <Field label="Pasta raiz no Drive (opcional)" error={errors.root_path} hint="Os uploads dessa conta ficam dentro dessa pasta, por exemplo /clientes/acme.">
           {(x) => <Input id={x.id} aria-describedby={x.describedBy} aria-invalid={x.invalid} name="root_path" defaultValue={u?.root_path ?? ''} className="font-mono" spellCheck={false} autoComplete="off" />}
         </Field>
+        </div>
         <Field
           label="Permissões"
           error={errors.role ?? errors.permissions}
@@ -244,7 +247,7 @@ function UserDialog({ target, me, onClose, onSaved }: { target: User | 'new' | n
                   <Checkbox
                     key={it.key}
                     label={it.label}
-                    hint={st.hint}
+                    hint={st.hint ?? it.hint}
                     checked={!it.soon && perms.includes(it.key)}
                     disabled={st.disabled}
                     onChange={(e) => toggle(it.key, e.target.checked)}
