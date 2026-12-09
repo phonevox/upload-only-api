@@ -17,8 +17,8 @@ export function ConfigPage() {
   return (
     <PullToRefresh onRefresh={() => Promise.all([config.reload(), status.reload()])}>
       <PageHeader
-        title="Configuração do rotator"
-        description="O que você salvar aqui vale para todos os workers, e eles pegam a mudança sozinhos em alguns segundos."
+        title="retenção dos backups das centrais"
+        description="Quanto tempo os backups que as centrais mandam ficam no Drive. Só as pastas abaixo são tocadas; o resto do Drive fica de fora."
         actions={<RefreshButton onClick={() => void Promise.all([config.reload(), status.reload()])} pending={config.loading} />}
       />
       {/* aviso de ambiente primeiro: ele muda o que o resto da página faz */}
@@ -118,63 +118,34 @@ function ConfigForm({ saved, onSaved }: { saved: RotatorConfig; onSaved: (c: Rot
     <form onSubmit={submit} noValidate className="flex flex-col gap-8">
       {formError && <Alert tone="danger"><span role="alert">{formError}</span></Alert>}
 
-      <Card title="Retenção">
-        <div className="flex flex-col gap-4">
-          <Checkbox checked={d.schedulerEnabled} onChange={(e) => set('schedulerEnabled', e.target.checked)} label="Rotacionar arquivos automaticamente" hint="Quando ativo, apaga os arquivos mais antigos de cada pasta no horário abaixo, seguindo a política de retenção." />
-          {/* desligada a rotação automática, o horário não vale: fica travado (o valor salvo continua) */}
-          <fieldset disabled={!d.schedulerEnabled} className="min-w-0 disabled:opacity-50">
-            <CronField
-              value={d.cronSchedule}
-              onChange={(v) => set('cronSchedule', v)}
-              error={err('cronSchedule')}
-            />
-          </fieldset>
-          <div className="grid gap-4 sm:grid-cols-2">
-            <Field label="Guardar backups por (dias)" error={err('rotatePeriodDays')} hint="Backups mais velhos que isso são apagados na próxima rotação.">
-              {(f) => <Input id={f.id} aria-describedby={f.describedBy} aria-invalid={f.invalid} type="number" inputMode="numeric" min={1} value={d.rotatePeriodDays} onChange={(e) => set('rotatePeriodDays', e.target.value)} />}
-            </Field>
-            <Field label="Pedidos ao Drive em paralelo" error={err('concurrency')} hint="Entre 1 e 20: mais deixa a limpeza rápida, mas o Drive pode começar a recusar.">
-              {(f) => <Input id={f.id} aria-describedby={f.describedBy} aria-invalid={f.invalid} type="number" inputMode="numeric" min={1} max={20} value={d.concurrency} onChange={(e) => set('concurrency', e.target.value)} />}
-            </Field>
-            <div className="sm:col-span-2">
-              <Checkbox
-                checked={d.keepLastFile}
-                onChange={(e) => set('keepLastFile', e.target.checked)}
-                label="Manter ao menos um arquivo"
-                hint={d.keepLastFile ? 'Mesmo que tudo na pasta já tenha passado do prazo, o backup mais recente fica.' : 'Desmarcado, uma pasta em que tudo passou do prazo fica vazia depois da rotação.'}
-              />
-            </div>
-          </div>
-        </div>
-      </Card>
-
-      <Card title="Pastas">
+      {/* 1. onde: delimita tudo o que vem depois (só essas pastas são tocadas) */}
+      <Card title="Onde ficam os backups">
         <div className="flex flex-col gap-4">
           <div className="grid gap-4 sm:grid-cols-2">
-            <Field label="ID da pasta de clientes" error={err('clientsFolderId')} hint="Cada subpasta dentro dela é uma empresa; sem esse ID o rotator não tem por onde começar.">
+            <Field label="Pasta de clientes (ID no Drive)" error={err('clientsFolderId')} hint="Cada subpasta dela é uma empresa; sem esse ID, nada é limpo.">
               {(f) => <Input id={f.id} aria-describedby={f.describedBy} aria-invalid={f.invalid} value={d.clientsFolderId} onChange={(e) => set('clientsFolderId', e.target.value)} className="font-mono" spellCheck={false} autoComplete="off" />}
             </Field>
-            <Field label="Subpasta de backups de cada empresa" error={err('configurationFolderName')} hint="Escreva igual ao Drive, com as mesmas maiúsculas e minúsculas.">
+            <Field label="Pasta de backup dentro de cada empresa" error={err('configurationFolderName')} hint="O nome exato, com as mesmas maiúsculas e minúsculas do Drive.">
               {(f) => <Input id={f.id} aria-describedby={f.describedBy} aria-invalid={f.invalid} value={d.configurationFolderName} onChange={(e) => set('configurationFolderName', e.target.value)} spellCheck={false} autoComplete="off" />}
             </Field>
           </div>
 
           <fieldset className="flex flex-col gap-3">
-            <legend className="mb-1 text-sm text-muted">Pastas avulsas</legend>
-            <p className="-mt-2 text-xs text-muted">Pastas fora da estrutura de clientes que também devem ser limpas; o nome serve só para você reconhecer nos relatórios.</p>
+            <legend className="mb-1 text-sm text-muted">Outras pastas de backup</legend>
+            <p className="-mt-2 text-xs text-muted">Para backups que não estão dentro da pasta de clientes; o nome serve só para reconhecer nos relatórios.</p>
             {err('manualRotate') && <p className="text-xs text-danger">{err('manualRotate')}</p>}
-            {d.manualRotate.length === 0 && <p className="text-sm text-muted">Nenhuma por enquanto.</p>}
+            {d.manualRotate.length === 0 && <p className="text-sm text-muted">Nenhuma.</p>}
             {d.manualRotate.map((m, i) => (
               <div key={i} className="flex items-start gap-2">
                 <div className="grid min-w-0 flex-1 gap-2 sm:grid-cols-2">
-                  <Field label={`Nome da pasta avulsa ${i + 1}`} error={err(`manual.${i}.name`)}>
+                  <Field label={`Nome da pasta ${i + 1}`} error={err(`manual.${i}.name`)}>
                     {(f) => <Input id={f.id} aria-describedby={f.describedBy} aria-invalid={f.invalid} value={m.name} placeholder="ex.: helpdesk configs" onChange={(e) => set('manualRotate', d.manualRotate.map((x, j) => (j === i ? { ...x, name: e.target.value } : x)))} />}
                   </Field>
-                  <Field label={`ID da pasta avulsa ${i + 1}`} error={err(`manual.${i}.id`)}>
+                  <Field label={`ID da pasta ${i + 1}`} error={err(`manual.${i}.id`)}>
                     {(f) => <Input id={f.id} aria-describedby={f.describedBy} aria-invalid={f.invalid} value={m.id} className="font-mono" spellCheck={false} autoComplete="off" onChange={(e) => set('manualRotate', d.manualRotate.map((x, j) => (j === i ? { ...x, id: e.target.value } : x)))} />}
                   </Field>
                 </div>
-                <Button variant="ghost" aria-label={`Remover pasta avulsa ${m.name || i + 1}`} className="mt-7 px-2.5 text-danger" onClick={() => set('manualRotate', d.manualRotate.filter((_, j) => j !== i))}>
+                <Button variant="ghost" aria-label={`Remover pasta ${m.name || i + 1}`} className="mt-7 px-2.5 text-danger" onClick={() => set('manualRotate', d.manualRotate.filter((_, j) => j !== i))}>
                   <IconTrash />
                 </Button>
               </div>
@@ -186,6 +157,46 @@ function ConfigForm({ saved, onSaved }: { saved: RotatorConfig; onSaved: (c: Rot
         </div>
       </Card>
 
+      {/* 2. quanto tempo */}
+      <Card title="Por quanto tempo guardar">
+        <div className="flex flex-col gap-4">
+          <Field label="Dias" error={err('rotatePeriodDays')} hint="Backups mais velhos que isso são apagados na rotação.">
+            {(f) => <Input id={f.id} aria-describedby={f.describedBy} aria-invalid={f.invalid} type="number" inputMode="numeric" min={1} value={d.rotatePeriodDays} onChange={(e) => set('rotatePeriodDays', e.target.value)} className="sm:max-w-32" />}
+          </Field>
+          <Checkbox
+            checked={d.keepLastFile}
+            onChange={(e) => set('keepLastFile', e.target.checked)}
+            label="Sempre manter o backup mais recente de cada pasta"
+            hint={d.keepLastFile ? 'Mesmo que todos já tenham passado do prazo.' : 'Desmarcado, uma pasta em que tudo passou do prazo fica vazia.'}
+          />
+        </div>
+      </Card>
+
+      {/* 3. quando */}
+      <Card title="Quando rotacionar">
+        <div className="flex flex-col gap-4">
+          <Checkbox
+            checked={d.schedulerEnabled}
+            onChange={(e) => set('schedulerEnabled', e.target.checked)}
+            label="Rotacionar automaticamente"
+            hint={d.schedulerEnabled ? 'Roda sozinho no horário abaixo.' : 'Desligado, só roda pelo botão “Executar agora”, na aba rotator.'}
+          />
+          {/* desligada a rotação automática, o horário não vale: fica travado (o valor salvo continua) */}
+          <fieldset disabled={!d.schedulerEnabled} className="min-w-0 disabled:opacity-50">
+            <CronField value={d.cronSchedule} onChange={(v) => set('cronSchedule', v)} error={err('cronSchedule')} />
+          </fieldset>
+        </div>
+      </Card>
+
+      {/* 4. técnico */}
+      <details className="group" open={!!err('concurrency')}>
+        <summary className="cursor-pointer text-sm font-bold"><span className="text-link">##</span> avançado</summary>
+        <div className="mt-3">
+          <Field label="Pedidos ao Drive em paralelo" error={err('concurrency')} hint="Entre 1 e 20: mais deixa a rotação rápida, mas o Drive pode começar a recusar.">
+            {(f) => <Input id={f.id} aria-describedby={f.describedBy} aria-invalid={f.invalid} type="number" inputMode="numeric" min={1} max={20} value={d.concurrency} onChange={(e) => set('concurrency', e.target.value)} className="sm:max-w-32" />}
+          </Field>
+        </div>
+      </details>
 
       {/* barra de alterações pendentes */}
       {dirty && (

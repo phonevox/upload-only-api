@@ -12,7 +12,7 @@ const link = 'link'
 
 const SHORTCUTS: { path: string; label: string; what: string }[] = [
   { path: '/rotator', label: 'rotator', what: 'executar agora, status dos workers e histórico' },
-  { path: '/config', label: 'config', what: 'horário, retenção e pastas do Drive' },
+  { path: '/config', label: 'retenção', what: 'por quanto tempo os backups das centrais ficam, e quando rotacionar' },
   { path: '/users', label: 'usuários', what: 'contas, papéis e pastas de cada um' },
   { path: '/aparencia', label: 'aparência', what: 'suas cores e o modo escuro/claro' },
 ]
