@@ -54,12 +54,13 @@ function Summary({ s, c }: { s: RotatorStatus; c: RotatorConfig | undefined }) {
           </Row>
           <Row k="última execução">
             {s.lastRun ? (
-              <a className="inline-flex flex-wrap items-center gap-2 hover:underline" href={href(`/runs/${s.lastRun.id}`)} title={formatDateTime(s.lastRun.queuedAt)}>
+              <span className="inline-flex flex-wrap items-center gap-2">
+                {/* só o texto é link, com o mesmo hover dos outros; o selo fica de fora */}
+                <a className={link} href={href(`/runs/${s.lastRun.id}`)} title={formatDateTime(s.lastRun.queuedAt)}>{formatRelative(s.lastRun.queuedAt)} →</a>
                 <StatusBadge status={s.lastRun.status} />
-                <span>{formatRelative(s.lastRun.queuedAt)}</span>
                 {lastRunText(s.lastRun) && <span className="text-muted">{lastRunText(s.lastRun)}</span>}
                 {s.lastRun.failureCount > 0 && <span className="text-danger">{plural(s.lastRun.failureCount, 'falha', 'falhas')}</span>}
-              </a>
+              </span>
             ) : (
               <span className="text-muted">nenhuma ainda</span>
             )}

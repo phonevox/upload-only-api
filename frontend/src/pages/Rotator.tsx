@@ -122,12 +122,12 @@ function StatusPanel({ s }: { s: RotatorStatus }) {
               <tr>
                 <td className="text-muted">agora</td>
                 <td role="status">
-                  <a href={href(`/runs/${s.running.id}`)} className="inline-flex flex-wrap items-center gap-2 hover:underline">
+                  <span className="inline-flex flex-wrap items-center gap-2">
                     <span className="bg-accent px-1.5 text-xs font-bold text-accent-ink uppercase">Rodando<span className="animate-pulse">_</span></span>
                     <DryRunBadge run={s.running} />
-                    <span>{sourceLabel(s.running.source).toLowerCase()}, começou {formatRelative(s.running.startedAt)}</span>
+                    <a className={link} href={href(`/runs/${s.running.id}`)}>{sourceLabel(s.running.source).toLowerCase()}, começou {formatRelative(s.running.startedAt)} →</a>
                     <span className="text-muted">em {s.running.workerId}</span>
-                  </a>
+                  </span>
                 </td>
               </tr>
             )}
