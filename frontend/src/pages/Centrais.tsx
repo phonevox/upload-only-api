@@ -1,8 +1,9 @@
-import { useState, type FormEvent } from 'react'
+import { useMemo, useState, type FormEvent } from 'react'
 import { api, ApiError, errorText, type ServiceAccount } from '../api'
 import { formatDateTime, formatRelative } from '../format'
 import { conventionRootPath } from '../rootPath'
 import { useResource } from '../useResource'
+import { IconPlus } from '../ui/icons'
 import { Badge, Button, ConfirmDialog, Dialog, Empty, ErrorState, Field, Input, PageHeader, PullToRefresh, RefreshButton, RowMenu, Skeleton, useToast } from '../ui/ui'
 
 type Issued = { account: ServiceAccount; token: string }
@@ -48,7 +49,10 @@ export function CentraisPage() {
     }
   }
 
-  const rows = list.data?.data ?? []
+  const [q, setQ] = useState('')
+  const all = useMemo(() => list.data?.data ?? [], [list.data])
+  const needle = q.trim().toLowerCase()
+  const rows = needle ? all.filter((a) => [a.name, a.root_path, a.description ?? ''].some((v) => v.toLowerCase().includes(needle))) : all
   return (
     <PullToRefresh onRefresh={() => list.reload()}>
       <PageHeader
@@ -56,12 +60,15 @@ export function CentraisPage() {
         description="Contas de serviço que as centrais usam para mandar backup. Cada uma só sobe arquivos na própria pasta e não entra no painel."
         actions={<>
           <RefreshButton onClick={() => void list.reload()} pending={list.loading} />
-          <Button variant="primary" onClick={() => setEditing('new')}>nova central</Button>
+          <Button variant="primary" onClick={() => setEditing('new')}><IconPlus /> Nova central</Button>
         </>}
+        below={all.length > 0 && <Input type="search" aria-label="Buscar central" placeholder="Buscar por nome, pasta ou descrição…" value={q} onChange={(e) => setQ(e.target.value)} className="sm:max-w-sm" />}
       />
 
       {list.loading ? <Skeleton rows={4} /> : list.error ? (
         <ErrorState error={list.error} onRetry={() => void list.reload()} />
+      ) : rows.length === 0 && needle ? (
+        <Empty title={`Nenhuma central com “${q.trim()}”`} action={<Button onClick={() => setQ('')}>Limpar busca</Button>} />
       ) : rows.length === 0 ? (
         <Empty title="Nenhuma central ainda" action={<Button onClick={() => setEditing('new')}>criar a primeira</Button>}>
           As centrais configuradas antes disso continuam usando contas de usuário e seguem funcionando normalmente.

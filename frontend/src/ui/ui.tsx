@@ -370,8 +370,9 @@ export function PullToRefresh({ onRefresh, children }: { onRefresh: () => Promis
 export function PageHeader({ title, description, actions, below }: { title: string; description?: ReactNode; actions?: ReactNode; below?: ReactNode }) {
   return (
     <div className="mb-8 flex flex-col gap-3">
-      <div className="flex flex-wrap items-start justify-between gap-3">
-        <div className="min-w-0">
+      {/* ações sempre à direita do título (no celular, embaixo); descrição longa quebra linha em vez de empurrar os botões */}
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
+        <div className="min-w-0 flex-1">
           <h1 className="text-sm font-bold lowercase"><span className="text-link">##</span> {title}</h1>
           {description && <p className="mt-1 text-sm text-muted">{description}</p>}
         </div>
