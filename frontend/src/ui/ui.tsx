@@ -122,7 +122,7 @@ export function Help({ id, text }: { id?: string; text: string }) {
       >
         [?]
       </span>
-      <span ref={tip} id={tipId} role="tooltip" popover="manual" className="pointer-events-none fixed m-0 w-max max-w-64 bg-ink px-2.5 py-1.5 text-xs text-bg">
+      <span ref={tip} id={tipId} role="tooltip" popover="manual" className="pointer-events-none fixed m-0 w-max border-0 max-w-64 bg-ink px-2.5 py-1.5 text-xs text-bg">
         {text}
       </span>
     </>
