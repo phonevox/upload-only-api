@@ -227,3 +227,30 @@ describe("permissões ao criar e editar", () => {
     expect((await req("GET", "/v1/users/me", as("boss"))).json()).toMatchObject({ permissions: ADMIN, custom: false });
   });
 });
+
+describe("escalada por ator personalizado", () => {
+  beforeEach(() => {
+    audit.mockClear();
+    addUser("gestor", "user");
+    db.users.gestor.permissions = ["upload", "users.list", "users.create", "users.edit"];
+    addUser("alvo2", "user");
+  });
+
+  it("PATCH só com role admin (sem lista) é 403 e nada muda", async () => {
+    const res = await req("PATCH", "/v1/users/alvo2", as("gestor"), { role: "admin" });
+    expect(res.statusCode).toBe(403);
+    expect(db.users.alvo2.role).toBe("user");
+    expect(audited("user.update")[0]).toMatchObject({ ok: false, details: { reason: "grant_exceeds_own" } });
+  });
+  it("criar com role admin é 403", async () => {
+    expect((await req("POST", "/v1/users/register", as("gestor"), { username: "novo2", password: "segredo1", role: "admin" })).statusCode).toBe(403);
+    expect(db.users.novo2).toBeUndefined();
+  });
+  it("PATCH concedendo o que não tem é 403 e nada muda", async () => {
+    expect((await req("PATCH", "/v1/users/alvo2", as("gestor"), { permissions: ["upload", "panel.view"] })).statusCode).toBe(403);
+    expect(db.users.alvo2.permissions ?? null).toBeNull();
+  });
+  it("criar sem nada (lista vazia) passa", async () => {
+    expect((await req("POST", "/v1/users/register", as("gestor"), { username: "novo3", password: "segredo1", permissions: [] })).statusCode).toBe(201);
+  });
+});

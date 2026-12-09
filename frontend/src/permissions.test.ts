@@ -22,3 +22,19 @@ describe('permissões no painel', () => {
     expect(PERMISSION_GROUPS.flatMap((g) => g.items.map((i) => i.key)).sort()).toEqual([...PERMISSIONS].sort())
   })
 })
+
+import { choicesFor, defaultPermissions } from './permissions'
+
+describe('o que o ator pode oferecer', () => {
+  const custom = { permissions: ['users.list', 'users.create'] }
+  const admin = { permissions: [...PRESETS.admin] }
+  it('atalhos só se o ator tem tudo do atalho', () => {
+    expect(choicesFor(custom)).toEqual([])
+    expect(choicesFor({ permissions: ['upload', 'users.list', 'users.create'] })).toEqual(['user'])
+    expect(choicesFor(admin)).toEqual(['user', 'admin'])
+  })
+  it('pessoa nova começa com o preset de usuário menos o que o ator não tem', () => {
+    expect(defaultPermissions(custom)).toEqual([])
+    expect(defaultPermissions(admin)).toEqual(['upload'])
+  })
+})

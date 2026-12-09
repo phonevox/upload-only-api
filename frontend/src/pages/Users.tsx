@@ -3,7 +3,7 @@ import { api, ApiError, errorText, type Role, type User } from '../api'
 import { useAuth } from '../auth'
 import { useResource } from '../useResource'
 import { Badge, Button, Checkbox, ConfirmDialog, Dialog, Empty, ErrorState, Field, Input, PageHeader, PullToRefresh, RefreshButton, RowMenu, Select, Skeleton, useToast, type RowAction } from '../ui/ui'
-import { can, DEPENDS_ON, PERMISSION_GROUPS, PERMISSIONS, PRESETS, presetOf, withDependencies, type Permission } from '../permissions'
+import { can, choicesFor, defaultPermissions, DEPENDS_ON, PERMISSION_GROUPS, PERMISSIONS, PRESETS, presetOf, withDependencies, type Permission } from '../permissions'
 import { IconFolder, IconMail, IconPlus, IconShield } from '../ui/icons'
 
 const ROLE_LABEL: Record<Role, string> = { user: 'Usuário', admin: 'Admin', superadmin: 'Superadmin' }
@@ -126,7 +126,7 @@ function UserRow({ user: u, isMe, locked, actions }: { user: User; isMe: boolean
 const ROOT = 'root'
 
 type Choice = Role | 'custom'
-const choiceOf = (u: User | null): Choice => (!u ? 'user' : u.role === 'superadmin' ? 'superadmin' : presetOf(u.permissions) ?? 'custom')
+const choiceOf = (u: User | null, perms: Permission[]): Choice => (u?.role === 'superadmin' ? 'superadmin' : presetOf(perms) ?? 'custom')
 /** Bases que alguma marcada depende: ficam travadas enquanto a dependente estiver marcada. */
 const lockedBases = (perms: Permission[]) => new Set(perms.map((p) => DEPENDS_ON[p]).filter(Boolean) as Permission[])
 
@@ -135,8 +135,10 @@ function UserDialog({ target, me, onClose, onSaved }: { target: User | 'new' | n
   const u = isNew ? null : target
   const isSuper = me?.role === 'superadmin'
   const isSelf = !!u && u.username === me?.username
-  const [choice, setChoice] = useState<Choice>(() => choiceOf(u))
-  const [perms, setPerms] = useState<Permission[]>(() => withDependencies(u?.permissions ?? PRESETS.user))
+  // pessoa nova começa só com o que o ator pode dar; senão o backend recusaria a criação
+  const [perms, setPerms] = useState<Permission[]>(() => (u ? withDependencies(u.permissions) : defaultPermissions(me)))
+  const [choice, setChoice] = useState<Choice>(() => choiceOf(u, perms))
+  const offered = choicesFor(me)
   const [errors, setErrors] = useState<Record<string, string>>({})
   const [formError, setFormError] = useState<string | null>(null)
   const [pending, setPending] = useState(false)
@@ -158,7 +160,8 @@ function UserDialog({ target, me, onClose, onSaved }: { target: User | 'new' | n
   const boxState = (k: Permission, soon?: boolean): { disabled: boolean; hint?: string } => {
     if (soon) return { disabled: true, hint: 'Ainda não existe na API.' }
     if (allLocked) return { disabled: true }
-    if (!me?.permissions.includes(k)) return { disabled: true, hint: 'Você não tem essa permissão.' }
+    // sem a permissão: não dá para marcar, mas dá para desmarcar (tirar nunca é escalar)
+    if (!me?.permissions.includes(k) && !perms.includes(k)) return { disabled: true, hint: 'Você não tem essa permissão.' }
     if (locked.has(k)) return { disabled: true, hint: 'Outra marcada depende desta.' }
     return { disabled: false }
   }
@@ -230,8 +233,8 @@ function UserDialog({ target, me, onClose, onSaved }: { target: User | 'new' | n
         >
           {(x) => (
             <Select id={x.id} aria-describedby={x.describedBy} aria-invalid={x.invalid} value={choice} onChange={(e) => pick(e.target.value as Choice)} disabled={isSelf || u?.username === ROOT}>
-              <option value="user">Usuário: só envia arquivos</option>
-              <option value="admin">Admin: painel e usuários</option>
+              {(offered.includes('user') || choice === 'user') && <option value="user">Usuário: só envia arquivos</option>}
+              {(offered.includes('admin') || choice === 'admin') && <option value="admin">Admin: painel e usuários</option>}
               {(isSuper || choice === 'superadmin') && <option value="superadmin">Superadmin: tudo, inclusive outros superadmins</option>}
               {choice === 'custom' && <option value="custom">Personalizado</option>}
             </Select>

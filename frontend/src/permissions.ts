@@ -60,3 +60,12 @@ export const PERMISSION_GROUPS: { title: string; items: { key: Permission; label
 
 /** A pessoa logada tem a permissão? */
 export const can = (u: Pick<User, 'permissions'> | null | undefined, key: Permission) => !!u?.permissions?.includes(key)
+
+type Actor = { permissions: readonly string[] } | null | undefined
+const owns = (me: Actor, list: readonly string[]) => list.every((p) => me?.permissions.includes(p))
+
+/** Atalhos que o ator pode oferecer: só os que ele tem por inteiro (o backend recusa o resto). */
+export const choicesFor = (me: Actor) => (['user', 'admin'] as const).filter((c) => owns(me, PRESETS[c]))
+
+/** Caixas de uma pessoa nova: o preset de usuário, sem o que o ator não tem. */
+export const defaultPermissions = (me: Actor): Permission[] => PRESETS.user.filter((p) => me?.permissions.includes(p))
