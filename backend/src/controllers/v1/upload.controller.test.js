@@ -257,6 +257,16 @@ describe("POST /v1/upload com token de conta de serviço", () => {
     expect(arg.data.lastUsedAt).toBeInstanceOf(Date);
   });
 
+  it("pasta da conta é sempre um nível acima do path: não vira pasta irmã", async () => {
+    const p = buildMultipart([
+      { type: "field", name: "path", value: "-telecom/x" },
+      { type: "file", name: "file", filename: "bkp.tar.gz", value: "x" },
+    ]);
+    const res = await app.inject({ method: "POST", url: "/v1/upload", headers: { authorization: `Bearer ${SVC.token}`, "content-type": p.contentType }, payload: p.body });
+    expect(res.statusCode).toBe(200);
+    expect(testUpload.mock.calls[0][2]).toBe("clientes/123-456-acme/-telecom/x");
+  });
+
   it("conta revogada não sobe nada", async () => {
     const res = await send(REVOKED.token);
     expect(res.statusCode).toBe(401);

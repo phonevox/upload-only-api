@@ -139,7 +139,8 @@ export function ToastProvider({ children }: { children: ReactNode }) {
 }
 
 // ---------- Diálogo (nativo: foco preso, Esc fecha) ----------
-export function Dialog({ open, onClose, title, children, footer }: { open: boolean; onClose: () => void; title: string; children: ReactNode; footer?: ReactNode }) {
+/** sticky: só fecha pelos botões do rodapé (sem Esc, clique fora ou [x]); para conteúdo que não pode se perder. */
+export function Dialog({ open, onClose, title, children, footer, sticky }: { open: boolean; onClose: () => void; title: string; children: ReactNode; footer?: ReactNode; sticky?: boolean }) {
   const ref = useRef<HTMLDialogElement>(null)
   const titleId = useId()
   useEffect(() => {
@@ -153,14 +154,15 @@ export function Dialog({ open, onClose, title, children, footer }: { open: boole
       ref={ref}
       aria-labelledby={titleId}
       onClose={onClose}
-      onClick={(e) => e.target === ref.current && onClose()}
+      onCancel={(e) => sticky && e.preventDefault()}
+      onClick={(e) => !sticky && e.target === ref.current && onClose()}
       className="m-auto w-[min(32rem,calc(100vw-1.5rem))] bg-surface-2 p-0 text-ink"
     >
       {open && (
         <div className="flex max-h-[85dvh] flex-col">
           <header className="flex items-center justify-between gap-3 bg-accent px-3 py-2 text-accent-ink">
             <h2 id={titleId} className="text-sm font-bold lowercase">{title}</h2>
-            <button type="button" onClick={onClose} aria-label="Fechar" className="px-1.5 font-bold hover:bg-hover hover:text-hover-ink">[x]</button>
+            {!sticky && <button type="button" onClick={onClose} aria-label="Fechar" className="px-1.5 font-bold hover:bg-hover hover:text-hover-ink">[x]</button>}
           </header>
           <div className="overflow-y-auto px-4 py-4">{children}</div>
           {footer && <footer className="flex flex-wrap justify-end gap-1 px-4 pb-4">{footer}</footer>}

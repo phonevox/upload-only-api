@@ -85,7 +85,11 @@ export async function uploadFile(req, res) {
     req.logger.trace("Username: " + req.user.username);
     // root_path já vem da autenticação (pessoa ou conta de serviço)
     const rootPath = req.user.root_path;
-    if (rootPath) {
+    if (rootPath && req.user.kind === 'service') {
+      // conta de serviço: o path fica sempre DENTRO da pasta (root "a/acme" + "-x" não vira "a/acme-x")
+      uploadPath = [...rootPath.split('/'), ...uploadPath.split('/')].filter(Boolean).join('/');
+    } else if (rootPath) {
+      // pessoa: concatenação de sempre, para não mudar o destino das centrais já configuradas
       req.logger.trace(`User root path: ${rootPath}`);
       uploadPath = rootPath + uploadPath;
     } else {

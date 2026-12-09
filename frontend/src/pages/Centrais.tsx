@@ -128,13 +128,14 @@ export function CentraisPage() {
 
 function TokenDialog({ issued, onClose }: { issued: Issued; onClose: () => void }) {
   const toast = useToast()
+  // navigator.clipboard só existe em HTTPS/localhost; em HTTP vira o aviso de copiar na mão
   const copy = () =>
-    navigator.clipboard.writeText(issued.token).then(
+    Promise.resolve().then(() => navigator.clipboard.writeText(issued.token)).then(
       () => toast('Token copiado.'),
       () => toast('Não deu para copiar; selecione o token e copie na mão.', 'danger'),
     )
   return (
-    <Dialog open onClose={onClose} title={`token de ${issued.account.name}`} footer={<Button variant="primary" onClick={onClose}>pronto</Button>}>
+    <Dialog open sticky onClose={onClose} title={`token de ${issued.account.name}`} footer={<Button variant="primary" onClick={onClose}>já copiei</Button>}>
       <div className="flex flex-col gap-3 text-sm">
         <p>Este token não aparece de novo. Na central, rode o <code>pvx autobackup</code> e escolha “Usar um token já autenticado”.</p>
         <div className="flex items-center gap-2 bg-surface px-3 py-2">

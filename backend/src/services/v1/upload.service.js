@@ -1,5 +1,6 @@
 import { google } from 'googleapis';
 import { logging } from '../../utils/logging/index.js'
+import { driveQueryString } from './drive-query.js'
 
 const logger = logging.getLogger(process.env.LOGGING_BASE_NAME + '.services.v1.upload.service')
 
@@ -24,7 +25,7 @@ export async function uploadToDrive(fileStream, filename, path) {
     // Função auxiliar para buscar/criar pasta no Drive pelo nome e parentId
     async function getOrCreateFolder(folderName, parentId) {
         const res = await drive.files.list({
-            q: `'${parentId}' in parents and name='${folderName}' and mimeType='application/vnd.google-apps.folder' and trashed=false`,
+            q: `'${driveQueryString(parentId)}' in parents and name='${driveQueryString(folderName)}' and mimeType='application/vnd.google-apps.folder' and trashed=false`,
             fields: 'files(id, name)',
             spaces: 'drive',
         });
