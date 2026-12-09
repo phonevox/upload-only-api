@@ -1,6 +1,6 @@
 import { Fragment, useEffect, useRef, useState } from 'react'
 import { api, errorText, type AuditEvent } from '../api'
-import { actionLabel, AUDIT_CATEGORIES } from '../audit'
+import { actionLabel, AUDIT_CATEGORIES, formatValue, splitDetails } from '../audit'
 import { formatDateTime, formatRelative } from '../format'
 import { useResource } from '../useResource'
 import { Button, Checkbox, cx, Empty, ErrorState, Input, PageHeader, PullToRefresh, RefreshButton, Skeleton, useToast } from '../ui/ui'
@@ -126,7 +126,7 @@ export function AuditPage() {
                             <dt className="text-muted">data</dt><dd>{formatDateTime(e.at)}</dd>
                             <dt className="text-muted">ação</dt><dd className="font-mono">{e.action}</dd>
                             {e.ip && <><dt className="text-muted">ip</dt><dd className="font-mono">{e.ip}</dd></>}
-                            {e.details && <><dt className="text-muted">detalhes</dt><dd><pre className="font-mono break-all whitespace-pre-wrap">{JSON.stringify(e.details, null, 2)}</pre></dd></>}
+                            <Details details={e.details} />
                           </dl>
                         </td>
                       </tr>
@@ -144,5 +144,40 @@ export function AuditPage() {
         </>
       )}
     </PullToRefresh>
+  )
+}
+
+/** Mudanças como diff (− antes, + depois) e o resto como chave e valor. Fica dentro do <dl> da linha aberta. */
+function Details({ details }: { details: AuditEvent['details'] }) {
+  const { changes, rest } = splitDetails(details)
+  return (
+    <>
+      {changes.length > 0 && (
+        <>
+          <dt className="text-muted">mudou</dt>
+          <dd className="flex flex-col gap-2">
+            {changes.map((c) => (
+              <div key={c.field} className="grid grid-cols-[minmax(6rem,auto)_1fr] gap-x-3 font-mono">
+                <span className="font-bold">{c.field}</span>
+                {c.note !== undefined ? (
+                  <span className="text-muted">{c.note}</span>
+                ) : (
+                  <span className="flex min-w-0 flex-col">
+                    <span className="break-all text-danger">− {formatValue(c.from)}</span>
+                    <span className="break-all text-success">+ {formatValue(c.to)}</span>
+                  </span>
+                )}
+              </div>
+            ))}
+          </dd>
+        </>
+      )}
+      {rest.map((d) => (
+        <Fragment key={d.key}>
+          <dt className="text-muted">{d.key}</dt>
+          <dd className="font-mono break-all">{formatValue(d.value)}</dd>
+        </Fragment>
+      ))}
+    </>
   )
 }
