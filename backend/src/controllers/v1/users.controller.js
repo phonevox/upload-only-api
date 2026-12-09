@@ -1,4 +1,4 @@
-import { registerUserSchema, loginUserSchema, updateUserSchema, deleteUserSchema } from "../../schemas/v1/user.schema.js";
+import { registerUserSchema, loginUserSchema, updateUserSchema, deleteUserSchema, appearanceSchema } from "../../schemas/v1/user.schema.js";
 import { generateHash, comparePassword } from "../../utils/bcrypt/index.js";
 import { tokenify, verifyToken } from "../../utils/jwt/index.js";
 import { prisma } from "../../prisma/client.js";
@@ -196,5 +196,27 @@ export async function listUsers(req, res) {
 }
 
 export async function getMe(req, res) {
-    return res.status(200).send(req.user);
+    const pref = await prisma.userPreference.findUnique({ where: { userId: req.user.id } });
+    return res.status(200).send({ ...req.user, appearance: pref?.appearance ?? null });
+}
+
+/** Grava a aparência do painel do próprio usuário (nunca de outro: usa só req.user.id). */
+export async function putMyAppearance(req, res) {
+    const parsed = appearanceSchema.safeParse(req.body ?? {});
+    if (!parsed.success) {
+        return res.status(400).send({ error: parsed.error.format() });
+    }
+    const userId = req.user.id;
+    await prisma.userPreference.upsert({
+        where: { userId },
+        create: { userId, appearance: parsed.data },
+        update: { appearance: parsed.data },
+    });
+    return res.status(200).send(parsed.data);
+}
+
+/** Volta ao tema padrão. Idempotente. */
+export async function deleteMyAppearance(req, res) {
+    await prisma.userPreference.deleteMany({ where: { userId: req.user.id } });
+    return res.status(204).send();
 }

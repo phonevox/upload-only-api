@@ -2,7 +2,7 @@ import { describe, it, expect, vi, beforeAll, beforeEach } from "vitest";
 import jwt from "jsonwebtoken";
 
 // usuários em memória, indexados por username
-const db = vi.hoisted(() => ({ users: {} }));
+const db = vi.hoisted(() => ({ users: {}, prefs: {} }));
 const find = (where) =>
   Object.values(db.users).find((u) => (where.token && u.token === where.token) || (where.username && u.username === where.username) || (where.email && u.email === where.email)) ?? null;
 vi.mock("../../prisma/client.js", () => ({
@@ -13,6 +13,11 @@ vi.mock("../../prisma/client.js", () => ({
       update: vi.fn(async ({ where, data }) => Object.assign(db.users[where.username], data)),
       delete: vi.fn(async ({ where }) => delete db.users[where.username]),
       findMany: vi.fn(async () => Object.values(db.users)),
+    },
+    userPreference: {
+      findUnique: vi.fn(async ({ where }) => db.prefs[where.userId] ?? null),
+      upsert: vi.fn(async ({ where, create, update }) => (db.prefs[where.userId] = { userId: where.userId, ...(db.prefs[where.userId] ? update : create) })),
+      deleteMany: vi.fn(async ({ where }) => { const count = db.prefs[where.userId] ? 1 : 0; delete db.prefs[where.userId]; return { count }; }),
     },
   },
 }));
@@ -33,6 +38,7 @@ beforeAll(async () => {
 });
 beforeEach(() => {
   db.users = {};
+  db.prefs = {};
   addUser("root", "superadmin");
   addUser("boss", "admin");
   addUser("joe", "user", "joe@x.com");
@@ -59,5 +65,31 @@ describe("/v1/users", () => {
     expect((await req("POST", "/v1/users/register", as("boss"), { username: "joe", password: "123456" })).statusCode).toBe(409);
     expect((await req("PATCH", "/v1/users/boss", as("boss"), { email: "joe@x.com" })).statusCode).toBe(409);
     expect((await req("POST", "/v1/users/register", as("boss"), { username: "c", password: "123456", role: "client" })).statusCode).toBe(400);
+  });
+});
+
+describe("/v1/users/me/appearance", () => {
+  const ap = { v: 1, mode: "dark", preset: "custom", base: { bgDark: "#000000", bgLight: "#FFFFFF", c30: "#b7a4ff", c10: "#c3f26b" }, font: "space-mono" };
+
+  it("me devolve appearance null sem preferência", async () => {
+    const res = await req("GET", "/v1/users/me", as("joe"));
+    expect(res.json()).toMatchObject({ username: "joe", appearance: null });
+  });
+  it("PUT grava só para quem está logado e o me passa a devolver", async () => {
+    const put = await req("PUT", "/v1/users/me/appearance", as("boss"), ap);
+    expect(put.statusCode).toBe(200);
+    expect(put.json().base.bgLight).toBe("#ffffff");
+    expect((await req("GET", "/v1/users/me", as("boss"))).json().appearance.mode).toBe("dark");
+    expect((await req("GET", "/v1/users/me", as("root"))).json().appearance).toBeNull();
+  });
+  it("PUT inválido é 400 e sem token é 401", async () => {
+    expect((await req("PUT", "/v1/users/me/appearance", as("boss"), { ...ap, mode: "x" })).statusCode).toBe(400);
+    expect((await req("PUT", "/v1/users/me/appearance", {}, ap)).statusCode).toBe(401);
+  });
+  it("DELETE volta ao padrão e é idempotente", async () => {
+    await req("PUT", "/v1/users/me/appearance", as("boss"), ap);
+    expect((await req("DELETE", "/v1/users/me/appearance", as("boss"))).statusCode).toBe(204);
+    expect((await req("DELETE", "/v1/users/me/appearance", as("boss"))).statusCode).toBe(204);
+    expect((await req("GET", "/v1/users/me", as("boss"))).json().appearance).toBeNull();
   });
 });
