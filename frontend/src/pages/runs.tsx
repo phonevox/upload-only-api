@@ -41,7 +41,7 @@ export function RunRow({ run }: { run: RunSummary }) {
         )}
         {run.error && <span className="block max-w-64 truncate text-xs text-danger" title={run.error}>{run.error}</span>}
       </td>
-      <td className="w-px text-right"><a className="whitespace-nowrap text-link after:absolute after:inset-0 hover:bg-hover hover:text-hover-ink hover:underline focus-visible:outline-2 focus-visible:outline-accent" href={href(`/runs/${run.id}`)} aria-label={`Ver execução de ${formatDateTime(run.queuedAt)}`}>ver →</a></td>
+      <td className="w-px text-right"><a className="link whitespace-nowrap after:absolute after:inset-0 focus-visible:outline-2 focus-visible:outline-accent" href={href(`/runs/${run.id}`)} aria-label={`Ver execução de ${formatDateTime(run.queuedAt)}`}>ver →</a></td>
     </tr>
   )
 }
