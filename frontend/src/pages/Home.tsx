@@ -59,7 +59,7 @@ function Summary({ s, c }: { s: RotatorStatus; c: RotatorConfig | undefined }) {
             {s.lastRun ? (
               <span className="inline-flex flex-wrap items-baseline gap-2">
                 {/* status, resultado e, à direita, quando (link) */}
-                <StatusBadge status={s.lastRun.status} />
+                <span className="mr-2"><StatusBadge status={s.lastRun.status} /></span>
                 {lastRunText(s.lastRun) && <span className="text-muted">{lastRunText(s.lastRun)}</span>}
                 {s.lastRun.failureCount > 0 && <span className="text-danger">· {plural(s.lastRun.failureCount, 'falha', 'falhas')}</span>}
                 <a className={link} href={href(`/runs/${s.lastRun.id}`)} title={formatDateTime(s.lastRun.queuedAt)}>{formatRelative(s.lastRun.queuedAt)}</a>
