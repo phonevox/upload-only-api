@@ -71,8 +71,6 @@ export async function loginUser(req, res) {
         return res.status(401).send({ error: "User not found" });
     }
 
-    console.log("user token: ", user.token);
-
     const isValidPassword = await comparePassword(password, user.password);
     if (!isValidPassword) {
         return res.status(401).send({ error: "Invalid password" });

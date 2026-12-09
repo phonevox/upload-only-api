@@ -50,7 +50,8 @@ fastify.addHook('onRequest', (request, reply, done) => {
         method: request.method,
         url: request.url,
         remoteAddress: remoteAddress,
-        headers: request.headers,
+        // nunca logar credenciais
+        headers: { ...request.headers, ...(request.headers.authorization && { authorization: '***' }), ...(request.headers.cookie && { cookie: '***' }) },
         body: request.body,
         query: request.query,
         params: request.params,
