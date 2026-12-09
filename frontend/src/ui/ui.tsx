@@ -158,12 +158,14 @@ export function HoverTip({ text, children, className }: { text?: string; childre
 }
 
 // ---------- Selo ----------
-type Tone = 'neutral' | 'accent' | 'success' | 'warning' | 'danger'
+// warning tem fundo (destaque, ex.: simulação); caution é só o texto amarelo (um status, ex.: interrompida)
+type Tone = 'neutral' | 'accent' | 'success' | 'warning' | 'caution' | 'danger'
 const TONES: Record<Tone, string> = {
   neutral: 'text-muted',
   accent: 'text-link',
   success: 'text-success',
   warning: 'bg-warning px-1.5 text-[#141414]',
+  caution: 'text-warning-ink',
   danger: 'text-danger',
 }
 export const Badge = ({ tone = 'neutral', children }: { tone?: Tone; children: ReactNode }) => (

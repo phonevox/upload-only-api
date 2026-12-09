@@ -4,12 +4,12 @@ import { formatDateTime, formatRelative, plural } from '../format'
 import { href } from '../router'
 import { Badge } from '../ui/ui'
 
-const STATUS: Record<RunStatus, { label: string; tone: 'neutral' | 'accent' | 'success' | 'warning' | 'danger' }> = {
+const STATUS: Record<RunStatus, { label: string; tone: 'neutral' | 'accent' | 'success' | 'caution' | 'danger' }> = {
   queued: { label: 'Na fila', tone: 'neutral' },
   running: { label: 'Rodando', tone: 'accent' },
   completed: { label: 'Concluída', tone: 'success' },
   failed: { label: 'Falhou', tone: 'danger' },
-  interrupted: { label: 'Interrompida', tone: 'warning' },
+  interrupted: { label: 'Interrompida', tone: 'caution' },
 }
 
 export const StatusBadge = ({ status }: { status: RunStatus }) => <Badge tone={STATUS[status].tone}>{STATUS[status].label}</Badge>
