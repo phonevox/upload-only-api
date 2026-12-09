@@ -130,7 +130,7 @@ export function AppearancePage() {
 
   return (
     <>
-      <PageHeader title="aparência" description="Suas cores no painel, salvas na sua conta. Tudo que você muda aqui aparece na hora; só fica se salvar." />
+      <PageHeader title="aparência" description="Suas cores no painel, salvas na sua conta." />
 
       <div className="flex flex-col gap-8">
       <Section title="modo">
