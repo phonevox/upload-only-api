@@ -25,6 +25,21 @@ model User {
   preference UserPreference?
 }
 
+// Conta de serviço: uma por central de cliente. Só faz upload na própria pasta; o token
+// (uoe_svc_...) aparece uma vez e o banco guarda só o sha256. Não entra no painel.
+model ServiceAccount {
+  id          Int       @id @default(autoincrement())
+  name        String    @unique
+  root_path   String
+  description String?
+  tokenHash   String    @unique
+  tokenPrefix String
+  createdAt   DateTime  @default(now())
+  createdBy   String
+  lastUsedAt  DateTime?
+  revokedAt   DateTime?
+}
+
 // Preferências do painel por usuário (1:1). appearance: JSON validado em appearanceSchema (v1).
 model UserPreference {
   userId     Int      @id
