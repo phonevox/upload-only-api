@@ -1,24 +1,17 @@
 import type { ReactNode } from 'react'
-import type { RotatorConfig, RotatorStatus, RunSummary } from '../api'
+import type { AuditEvent, RotatorConfig, RotatorStatus, RunSummary } from '../api'
+import { attention } from '../attention'
 import { useAuth } from '../auth'
-import { can, type Permission } from '../permissions'
+import { can } from '../permissions'
 import { describeCron } from '../cron'
 import { formatDateTime, formatRelative, plural } from '../format'
 import { href } from '../router'
 import { useInterval, useResource } from '../useResource'
 import { ErrorState, PageHeader, Skeleton } from '../ui/ui'
-import { StatusBadge } from './runs'
+import { RunsTable, StatusBadge } from './runs'
+import { ActionChip, who } from './Audit'
 
 const link = 'link'
-
-const SHORTCUTS: { path: string; label: string; what: string; needs?: Permission }[] = [
-  { path: '/rotator', label: 'rotator', what: 'executar agora, status dos workers e histórico', needs: 'panel.view' },
-  { path: '/contas/usuarios', label: 'usuários', what: 'quem entra no painel e na API, com permissões e pasta', needs: 'users.list' },
-  { path: '/contas/centrais', label: 'centrais', what: 'as contas que as centrais usam para mandar backup', needs: 'panel.view' },
-  { path: '/auditoria', label: 'auditoria', what: 'tudo o que aconteceu, com filtro de falhas', needs: 'panel.audit' },
-  { path: '/config/retencao', label: 'retenção', what: 'por quanto tempo os backups das centrais ficam, e quando rotacionar', needs: 'panel.view' },
-  { path: '/config/aparencia', label: 'aparência', what: 'suas cores e o modo escuro/claro' },
-]
 
 const Row = ({ k, children }: { k: string; children: ReactNode }) => (
   <tr>
@@ -30,6 +23,13 @@ const Row = ({ k, children }: { k: string; children: ReactNode }) => (
 function lastRunText(r: RunSummary) {
   if (r.status !== 'completed') return null
   return `${plural(r.rotables, 'pasta', 'pastas')} · ${r.dryRun ? plural(r.expiredCount, 'vencido', 'vencidos') : plural(r.deletedCount, 'apagado', 'apagados')}`
+}
+
+/** "pasta de clientes + 2 outras", "3 pastas avulsas", "nenhuma pasta" */
+function folders(c: RotatorConfig) {
+  const n = c.manualRotate?.length ?? 0
+  if (c.clientsFolderId) return n ? `pasta de clientes + ${plural(n, 'outra', 'outras')}` : 'pasta de clientes'
+  return n ? plural(n, 'pasta avulsa', 'pastas avulsas') : 'nenhuma pasta'
 }
 
 function Summary({ s, c }: { s: RotatorStatus; c: RotatorConfig | undefined }) {
@@ -47,7 +47,7 @@ function Summary({ s, c }: { s: RotatorStatus; c: RotatorConfig | undefined }) {
             {!c ? '—' : c.schedulerEnabled ? describeCron(c.cronSchedule) : <span className="text-muted">desligado, só manual</span>}{' '}
             <a className={link} href={href('/config/retencao')}>alterar →</a>
           </Row>
-          <Row k="retenção">{c ? `${plural(c.rotatePeriodDays, 'dia', 'dias')}${c.clientsFolderId ? '' : ' · sem pasta de clientes configurada'}` : '—'}</Row>
+          <Row k="retenção">{c ? `${plural(c.rotatePeriodDays, 'dia', 'dias')} · ${folders(c)}` : '—'}</Row>
           <Row k="agora">
             {s.running ? (
               <a className={link} href={href(`/runs/${s.running.id}`)}>rodando, começou {formatRelative(s.running.startedAt)} →</a>
@@ -74,35 +74,76 @@ function Summary({ s, c }: { s: RotatorStatus; c: RotatorConfig | undefined }) {
   )
 }
 
+const H2 = ({ children, more }: { children: ReactNode; more?: string }) => (
+  <header className="mb-2 flex items-baseline justify-between gap-3">
+    <h2 className="text-sm font-bold"><span className="text-link">##</span> {children}</h2>
+    {more && <a className={link} href={href(more)}>ver tudo →</a>}
+  </header>
+)
+
+function RecentActivity() {
+  const page = useResource<{ data: AuditEvent[] }>('/v1/audit?limit=5')
+  if (page.error) return <ErrorState error={page.error} onRetry={page.reload} />
+  if (!page.data) return <Skeleton />
+  if (page.data.data.length === 0) return <p className="text-muted">Nada aconteceu ainda.</p>
+  return (
+    <div className="overflow-x-auto">
+      <table className="zebra">
+        <tbody>
+          {page.data.data.map((e) => (
+            <tr key={e.id}>
+              <td className="w-px whitespace-nowrap text-muted" title={formatDateTime(e.at)}>{formatRelative(e.at)}</td>
+              <td className="w-px whitespace-nowrap">{who(e)}</td>
+              <td className="w-px whitespace-nowrap"><ActionChip action={e.action} /></td>
+              <td className="max-w-72 truncate font-mono text-muted" title={e.target ?? undefined}>{e.target ?? ''}{!e.ok && <b className="ml-2 text-danger">falhou</b>}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
+  )
+}
+
 export function HomePage() {
   const { user } = useAuth()
   const sees = can(user, 'panel.view')
   const status = useResource<RotatorStatus>(sees ? '/v1/rotator/status' : null)
   const config = useResource<RotatorConfig>(sees ? '/v1/rotator/config' : null)
-  useInterval(() => status.reload(), 15000)
+  const runs = useResource<{ data: RunSummary[] }>(sees ? '/v1/rotator/runs?limit=5' : null)
+  useInterval(() => { status.reload(); runs.reload() }, 15000)
+  const warn = status.data ? attention(status.data, config.data) : []
 
   return (
     <div className="flex flex-col gap-8">
-      <PageHeader title={`olá, ${user?.username ?? ''}`} description={user?.role === 'superadmin' ? 'Você entrou como superadmin.' : user?.custom ? 'Você entrou com permissões personalizadas.' : `Você entrou como ${user?.role}.`} />
+      <PageHeader title={`olá, ${user?.username ?? ''}`} />
+
+      {/* só aparece quando algo precisa de alguém */}
+      {warn.length > 0 && (
+        <section aria-label="Precisa de atenção" className="flex flex-col gap-1">
+          {warn.map((w) => (
+            <a key={w.path} href={href(w.path)} className="group flex items-baseline gap-3 bg-[color-mix(in_oklab,var(--color-warning)_14%,var(--color-bg))] px-3.5 py-2.5 text-warning-ink hover:bg-hover hover:text-hover-ink">
+              <b aria-hidden="true">!</b>
+              <span className="flex-1">{w.text}</span>
+              <span className="group-hover:underline">ver →</span>
+            </a>
+          ))}
+        </section>
+      )}
 
       {sees && <section>
-        <h2 className="mb-2 text-sm font-bold"><span className="text-link">##</span> resumo</h2>
+        <H2>resumo</H2>
         {status.error ? <ErrorState error={status.error} onRetry={status.reload} /> : status.data ? <Summary s={status.data} c={config.data} /> : <Skeleton />}
       </section>}
 
-      <section>
-        <h2 className="mb-2 text-sm font-bold"><span className="text-link">##</span> atalhos</h2>
-        <ul className="[&>li:nth-child(even)]:bg-surface-2 [&>li:nth-child(odd)]:bg-surface">
-          {SHORTCUTS.filter((s) => !s.needs || can(user, s.needs)).map((s) => (
-            <li key={s.path}>
-              <a href={href(s.path)} className="group flex flex-wrap gap-x-4 px-3.5 py-2.5 hover:bg-hover hover:text-hover-ink">
-                <span className="w-28 text-link group-hover:text-hover-ink group-hover:underline">{s.label} →</span>
-                <span className="text-muted group-hover:text-hover-ink">{s.what}</span>
-              </a>
-            </li>
-          ))}
-        </ul>
-      </section>
+      {sees && <section>
+        <H2 more="/rotator">últimas execuções</H2>
+        {runs.error ? <ErrorState error={runs.error} onRetry={runs.reload} /> : !runs.data ? <Skeleton /> : runs.data.data.length === 0 ? <p className="text-muted">Nenhuma execução ainda.</p> : <RunsTable runs={runs.data.data} />}
+      </section>}
+
+      {can(user, 'panel.audit') && <section>
+        <H2 more="/auditoria">atividade recente</H2>
+        <RecentActivity />
+      </section>}
     </div>
   )
 }

@@ -21,7 +21,7 @@ function query(f: { category: string; failures: boolean; actor: string; from: st
   return `/v1/audit?${p}`
 }
 
-const who = (e: AuditEvent) => (e.actor ?? (e.actorType === 'service' ? 'token desconhecido' : '—'))
+export const who = (e: AuditEvent) => (e.actor ?? (e.actorType === 'service' ? 'token desconhecido' : '—'))
 
 export function AuditPage() {
   const toast = useToast()
@@ -130,7 +130,7 @@ const CHIP: Record<ActionTone, string> = {
   neutral: '[--t:var(--color-muted)] text-muted',
 }
 /** Ação como selo tingido: criar verde, editar azul, apagar vermelho. */
-const ActionChip = ({ action }: { action: string }) => (
+export const ActionChip = ({ action }: { action: string }) => (
   <span className={cx('bg-[color-mix(in_oklab,var(--t)_16%,transparent)] px-1.5 py-0.5 text-xs font-bold', CHIP[actionTone(action)])}>{actionLabel(action)}</span>
 )
 
