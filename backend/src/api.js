@@ -3,6 +3,7 @@ import uploadRoutes from './routes/v1/upload.routes.js'
 import userRoutes from './routes/v1/users.routes.js'
 import rotatorRoutes from './routes/v1/rotator.routes.js'
 import serviceAccountRoutes from './routes/v1/service-accounts.routes.js'
+import auditRoutes from './routes/v1/audit.routes.js'
 
 /** Sobe a API HTTP. Devolve a instância do Fastify (para close() no encerramento). */
 export async function startApi() {
@@ -11,6 +12,7 @@ export async function startApi() {
     fastify.register(userRoutes, { prefix: '/v1' })
     fastify.register(rotatorRoutes, { prefix: '/v1' })
     fastify.register(serviceAccountRoutes, { prefix: '/v1' })
+    fastify.register(auditRoutes, { prefix: '/v1' })
     await fastify.listen({ port: Number(process.env.FASTIFY_PORT) || 3000, host: '0.0.0.0' })
     return fastify
 }
