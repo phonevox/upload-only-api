@@ -2,7 +2,9 @@
   "name": "upload-only-api",
   "private": true,
   "scripts": {
-    "dev": "concurrently -k -n api,painel -c blue,green \"pnpm -C backend dev\" \"pnpm -C frontend dev\""
+    "dev": "concurrently -k -n api,painel -c blue,green \"pnpm -C backend dev\" \"pnpm -C frontend dev\"",
+    "generate": "pnpm -C backend exec prisma generate",
+    "seed": "pnpm -C backend seed"
   },
   "devDependencies": {
     "concurrently": "^9.2.0"
