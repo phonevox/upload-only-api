@@ -108,7 +108,7 @@ function UserRow({ user: u, isMe, locked, actions, onEdit, onLongPress }: { user
       >
         <span className="flex min-w-0 items-center gap-2 sm:w-56 sm:flex-none">
           <span className="truncate font-bold" title={u.username}>{u.username}</span>
-          {isMe && <Badge>você</Badge>}
+          {isMe && <span className="ml-1 bg-hover px-1.5 text-xs font-bold text-hover-ink">você</span>}
         </span>
         <span className="flex min-w-0 flex-1 flex-wrap items-center gap-x-4 gap-y-1 text-sm text-muted">
           <span className="flex items-center gap-1.5"><IconShield className="size-3.5" aria-label="Papel" /><Badge tone={ROLE_TONE[u.role]}>{ROLE_LABEL[u.role]}</Badge></span>
