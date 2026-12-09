@@ -115,7 +115,7 @@ function StatusPanel({ s }: { s: RotatorStatus }) {
               <td className="text-muted">agendamento</td>
               <td>
                 <span title={schedules[0] ?? undefined}>{online === 0 ? '—' : schedules.length === 1 ? (schedules[0] ? describeCron(schedules[0]) : 'desligado') : 'sincronizando…'}</span>{' '}
-                <a className={link} href={href('/config')}>alterar →</a>
+                <a className={link} href={href('/config/retencao')}>alterar →</a>
               </td>
             </tr>
             {s.running && (

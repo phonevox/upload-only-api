@@ -6,21 +6,17 @@ import { LoginPage } from './pages/Login'
 import { RotatorPage } from './pages/Rotator'
 import { RunPage } from './pages/Run'
 import { ConfigPage } from './pages/Config'
-import { UsersPage } from './pages/Users'
-import { AppearancePage } from './pages/Appearance'
 import { AboutPage } from './pages/About'
 import { HomePage } from './pages/Home'
-import { CentraisPage } from './pages/Centrais'
+import { ContasPage } from './pages/Contas'
 import { AuditPage } from './pages/Audit'
 
 const NAV = [
   { path: '/', label: 'index', match: (r: string[]) => r.length === 0 },
   { path: '/rotator', label: 'rotator', match: (r: string[]) => r[0] === 'rotator' || r[0] === 'runs' },
-  { path: '/config', label: 'retenção', match: (r: string[]) => r[0] === 'config' },
-  { path: '/users', label: 'usuários', match: (r: string[]) => r[0] === 'users' },
-  { path: '/centrais', label: 'centrais', match: (r: string[]) => r[0] === 'centrais' },
+  { path: '/contas', label: 'contas', match: (r: string[]) => ['contas', 'users', 'centrais'].includes(r[0]) },
   { path: '/auditoria', label: 'auditoria', match: (r: string[]) => r[0] === 'auditoria' },
-  { path: '/aparencia', label: 'aparência', match: (r: string[]) => r[0] === 'aparencia' },
+  { path: '/config', label: 'config', match: (r: string[]) => ['config', 'aparencia'].includes(r[0]) },
   { path: '/sobre', label: 'sobre', match: (r: string[]) => r[0] === 'sobre' },
 ]
 
@@ -48,11 +44,13 @@ export function App() {
   if (route.length === 0) page = <HomePage />
   else if (route[0] === 'rotator') page = <RotatorPage />
   else if (route[0] === 'runs' && route[1]) page = <RunPage id={route[1]} />
-  else if (route[0] === 'config') page = <ConfigPage />
-  else if (route[0] === 'users') page = <UsersPage />
-  else if (route[0] === 'centrais') page = <CentraisPage />
+  else if (route[0] === 'config') page = <ConfigPage section={route[1]} />
+  else if (route[0] === 'contas') page = <ContasPage section={route[1]} />
+  // endereços antigos continuam abrindo a seção certa
+  else if (route[0] === 'users') page = <ContasPage section="usuarios" />
+  else if (route[0] === 'centrais') page = <ContasPage section="centrais" />
+  else if (route[0] === 'aparencia') page = <ConfigPage section="aparencia" />
   else if (route[0] === 'auditoria') page = <AuditPage />
-  else if (route[0] === 'aparencia') page = <AppearancePage />
   else if (route[0] === 'sobre') page = <AboutPage />
   else page = <Empty title="Página não encontrada" action={<a className="link" href={href('/')}>[ir para o início]</a>} />
 

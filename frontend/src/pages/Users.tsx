@@ -2,7 +2,7 @@ import { useState, type FormEvent } from 'react'
 import { api, ApiError, errorText, type Role, type User } from '../api'
 import { useAuth } from '../auth'
 import { useResource } from '../useResource'
-import { Badge, DesktopOnly, Button, ConfirmDialog, Dialog, Empty, ErrorState, Fab, Field, Input, PageHeader, PullToRefresh, RefreshButton, RowMenu, Select, Skeleton, useToast, type RowAction } from '../ui/ui'
+import { Badge, Button, ConfirmDialog, Dialog, Empty, ErrorState, Field, Input, PageHeader, PullToRefresh, RefreshButton, RowMenu, Select, Skeleton, useToast, type RowAction } from '../ui/ui'
 import { IconFolder, IconMail, IconPlus, IconShield } from '../ui/icons'
 
 const ROLE_LABEL: Record<Role, string> = { user: 'Usuário', admin: 'Admin', superadmin: 'Superadmin' }
@@ -55,7 +55,7 @@ export function UsersPage() {
         actions={
           <>
             <RefreshButton onClick={() => void users.reload()} pending={users.loading} />
-            <DesktopOnly><Button variant="primary" onClick={() => setEditing('new')}><IconPlus /> Novo usuário</Button></DesktopOnly>
+            <Button variant="primary" onClick={() => setEditing('new')}><IconPlus /> Novo usuário</Button>
           </>
         }
         below={users.data && users.data.data.length > 0 && <Input type="search" aria-label="Buscar usuário" placeholder="Buscar por nome ou email…" value={q} onChange={(e) => setQ(e.target.value)} className="sm:max-w-sm" />}
@@ -75,7 +75,6 @@ export function UsersPage() {
         </ul>
       )}
 
-      <Fab label="Novo usuário" onClick={() => setEditing('new')} />
       <UserDialog
         target={editing}
         isSuper={isSuper}

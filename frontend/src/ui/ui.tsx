@@ -366,8 +366,29 @@ export function PullToRefresh({ onRefresh, children }: { onRefresh: () => Promis
 }
 
 // ---------- Layout ----------
-/** Cabeçalho de página: título + ações em cima; no celular, o que vier em `below` (busca) ganha linha própria. */
+/** Profundidade de seção: 0 numa página comum; 1 dentro de <SectionedPage>. Os títulos descem um nível sozinhos. */
+const SectionDepth = createContext(0)
+
+/**
+ * Cabeçalho de página: título + ações em cima; no celular, o que vier em `below` (busca) ganha linha própria.
+ * Dentro de uma seção vira o cabeçalho da seção: faixa com o título, sem repetir o estilo de página.
+ */
 export function PageHeader({ title, description, actions, below }: { title: string; description?: ReactNode; actions?: ReactNode; below?: ReactNode }) {
+  const depth = useContext(SectionDepth)
+  if (depth > 0) {
+    return (
+      <div className="mb-6 flex flex-col gap-3">
+        <div className="flex flex-col gap-3 border-b border-line pb-2 sm:flex-row sm:items-end sm:justify-between">
+          <div className="min-w-0 flex-1">
+            <h2 className="text-base font-bold lowercase">{title}</h2>
+            {description && <p className="mt-1 text-sm text-muted">{description}</p>}
+          </div>
+          {actions && <div className="flex shrink-0 items-center gap-1">{actions}</div>}
+        </div>
+        {below}
+      </div>
+    )
+  }
   return (
     <div className="mb-8 flex flex-col gap-3">
       {/* ações sempre à direita do título (no celular, embaixo); descrição longa quebra linha em vez de empurrar os botões */}
@@ -383,16 +404,82 @@ export function PageHeader({ title, description, actions, below }: { title: stri
   )
 }
 
-export const Card = ({ title, actions, children, className }: { title?: string; actions?: ReactNode; children: ReactNode; className?: string }) => (
-  <section className={className}>
-    {title && (
-      <header className="mb-2 flex items-center justify-between gap-3">
-        <h2 className="text-sm font-bold lowercase"><span className="text-link">##</span> {title}</h2>
-        {actions}
-      </header>
-    )}
-    <div>{children}</div>
-  </section>
-)
+export function Card({ title, actions, children, className }: { title?: string; actions?: ReactNode; children: ReactNode; className?: string }) {
+  const depth = useContext(SectionDepth)
+  const H = depth > 0 ? 'h3' : 'h2'
+  return (
+    <section className={className}>
+      {title && (
+        <header className="mb-2 flex items-center justify-between gap-3">
+          <H className="text-sm font-bold lowercase"><span className="text-link">{depth > 0 ? '###' : '##'}</span> {title}</H>
+          {actions}
+        </header>
+      )}
+      <div>{children}</div>
+    </section>
+  )
+}
+
+export type PageSection = { id: string; label: string; node: ReactNode }
+
+/**
+ * Página com seções: título, uma barra de seções presa no topo (marca a seção em que você está)
+ * e as seções uma embaixo da outra. `base` + id dá o link de cada seção (#/contas/centrais), e `current`
+ * vem da rota: abrir esse link rola até a seção.
+ */
+export function SectionedPage({ title, base, current, sections }: { title: string; base: string; current?: string; sections: PageSection[] }) {
+  const [active, setActive] = useState(current ?? sections[0]?.id)
+  const refs = useRef<Record<string, HTMLElement | null>>({})
+
+  const go = useCallback((id: string, smooth: boolean) => {
+    refs.current[id]?.scrollIntoView({ behavior: smooth && !window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'smooth' : 'auto', block: 'start' })
+    setActive(id)
+  }, [])
+
+  // link direto (#/contas/centrais) ou troca de seção pela rota: rola até ela
+  useEffect(() => { if (current) go(current, false) }, [current, go])
+
+  // marca a seção que está na faixa de cima da tela
+  useEffect(() => {
+    const io = new IntersectionObserver(
+      (entries) => {
+        const top = entries.filter((e) => e.isIntersecting).sort((a, b) => a.boundingClientRect.top - b.boundingClientRect.top)[0]
+        if (top) setActive(top.target.id.replace(/^sec-/, ''))
+      },
+      { rootMargin: '-15% 0px -70% 0px' },
+    )
+    Object.values(refs.current).forEach((el) => el && io.observe(el))
+    return () => io.disconnect()
+  }, [sections.length])
+
+  return (
+    <>
+      <h1 className="text-sm font-bold lowercase"><span className="text-link">##</span> {title}</h1>
+      <nav aria-label={`Seções de ${title}`} className="sticky top-0 z-20 -mx-4 mt-3 mb-8 flex flex-wrap gap-1 bg-bg px-4 py-2">
+        {sections.map((s) => (
+          <a
+            key={s.id}
+            href={`#${base}/${s.id}`}
+            aria-current={active === s.id ? 'location' : undefined}
+            // mesmo hash não dispara hashchange: rola aqui também
+            onClick={() => go(s.id, true)}
+            className={cx('px-2 py-1 text-sm hover:underline', active === s.id ? 'bg-surface-2 font-bold text-ink' : 'text-muted hover:bg-hover hover:text-hover-ink')}
+          >
+            {s.label}
+          </a>
+        ))}
+      </nav>
+      <SectionDepth.Provider value={1}>
+        <div className="flex flex-col gap-16">
+          {sections.map((s) => (
+            <section key={s.id} id={`sec-${s.id}`} ref={(el) => { refs.current[s.id] = el }} aria-label={s.label} className="scroll-mt-16">
+              {s.node}
+            </section>
+          ))}
+        </div>
+      </SectionDepth.Provider>
+    </>
+  )
+}
 
 export { cx, IconPlus }

@@ -12,9 +12,11 @@ const link = 'link'
 
 const SHORTCUTS: { path: string; label: string; what: string }[] = [
   { path: '/rotator', label: 'rotator', what: 'executar agora, status dos workers e histórico' },
-  { path: '/config', label: 'retenção', what: 'por quanto tempo os backups das centrais ficam, e quando rotacionar' },
-  { path: '/users', label: 'usuários', what: 'contas, papéis e pastas de cada um' },
-  { path: '/aparencia', label: 'aparência', what: 'suas cores e o modo escuro/claro' },
+  { path: '/contas/usuarios', label: 'usuários', what: 'quem entra no painel e na API, com papel e pasta' },
+  { path: '/contas/centrais', label: 'centrais', what: 'as contas que as centrais usam para mandar backup' },
+  { path: '/auditoria', label: 'auditoria', what: 'tudo o que aconteceu, com filtro de falhas' },
+  { path: '/config/retencao', label: 'retenção', what: 'por quanto tempo os backups das centrais ficam, e quando rotacionar' },
+  { path: '/config/aparencia', label: 'aparência', what: 'suas cores e o modo escuro/claro' },
 ]
 
 const Row = ({ k, children }: { k: string; children: ReactNode }) => (
@@ -42,7 +44,7 @@ function Summary({ s, c }: { s: RotatorStatus; c: RotatorConfig | undefined }) {
           </Row>
           <Row k="agendamento">
             {!c ? '—' : c.schedulerEnabled ? describeCron(c.cronSchedule) : <span className="text-muted">desligado, só manual</span>}{' '}
-            <a className={link} href={href('/config')}>alterar →</a>
+            <a className={link} href={href('/config/retencao')}>alterar →</a>
           </Row>
           <Row k="retenção">{c ? `${plural(c.rotatePeriodDays, 'dia', 'dias')}${c.clientsFolderId ? '' : ' · sem pasta de clientes configurada'}` : '—'}</Row>
           <Row k="agora">

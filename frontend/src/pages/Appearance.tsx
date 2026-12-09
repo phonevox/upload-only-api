@@ -1,8 +1,8 @@
-import { useEffect, useState, type ReactNode } from 'react'
+import { useEffect, useState } from 'react'
 import { errorText } from '../api'
 import { useAppearance } from '../appearance'
 import { contrast, deriveTokens, FONTS, PRESETS, TOKENS, type Appearance, type Base, type FontId, type Mode, type Scheme, type Token, type Tokens } from '../theme'
-import { Button, ConfirmDialog, cx, PageHeader, Select, useToast } from '../ui/ui'
+import { Button, Card, ConfirmDialog, cx, PageHeader, Select, useToast } from '../ui/ui'
 
 const MODES: { id: Mode; label: string }[] = [
   { id: 'system', label: 'sistema' },
@@ -62,13 +62,6 @@ function ColorInput({ label, value, onChange }: { label: string; value: string; 
     </span>
   )
 }
-
-const Section = ({ title, children }: { title: string; children: ReactNode }) => (
-  <section>
-    <h2 className="mb-2 text-sm font-bold"><span className="text-link">##</span> {title}</h2>
-    {children}
-  </section>
-)
 
 const Swatch = ({ color }: { color: string }) => <span aria-hidden="true" className="inline-block size-4" style={{ background: color }} />
 
@@ -133,11 +126,11 @@ export function AppearancePage() {
       <PageHeader title="aparência" description="Suas cores no painel, salvas na sua conta." />
 
       <div className="flex flex-col gap-8">
-      <Section title="modo">
+      <Card title="modo">
         <Tabs label="Modo do tema" value={draft.mode} options={MODES} onChange={(mode) => update({ mode })} />
-      </Section>
+      </Card>
 
-      <Section title="presets">
+      <Card title="presets">
         <ul className="[&>li:nth-child(even)]:bg-surface-2 [&>li:nth-child(odd)]:bg-surface">
           {PRESETS.map((p) => {
             const on = draft.preset === p.id
@@ -157,9 +150,9 @@ export function AppearancePage() {
             )
           })}
         </ul>
-      </Section>
+      </Card>
 
-      <Section title="cores (60-30-10)">
+      <Card title="cores (60-30-10)">
         <div className="overflow-x-auto">
           <table className="zebra">
             <tbody>
@@ -181,9 +174,9 @@ export function AppearancePage() {
             </tbody>
           </table>
         </div>
-      </Section>
+      </Card>
 
-      <Section title="avançado">
+      <Card title="avançado">
         <details>
           <summary className="cursor-pointer text-link hover:underline">mexer em cada cor (separado por tema)</summary>
           <div className="mt-3 flex flex-col gap-3">
@@ -207,7 +200,7 @@ export function AppearancePage() {
             </div>
           </div>
         </details>
-      </Section>
+      </Card>
 
       </div>
 
