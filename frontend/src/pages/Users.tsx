@@ -156,7 +156,7 @@ function UserDialog({ target, me, onClose, onSaved }: { target: User | 'new' | n
   // travas que valem para todas as caixas já são explicadas no campo de cima; aqui só o motivo de cada caixa
   const allLocked = isSelf || choice === 'superadmin'
   const boxState = (k: Permission, soon?: boolean): { disabled: boolean; hint?: string } => {
-    if (soon) return { disabled: true, hint: 'Em breve.' }
+    if (soon) return { disabled: true, hint: 'Ainda não existe na API.' }
     if (allLocked) return { disabled: true }
     if (!me?.permissions.includes(k)) return { disabled: true, hint: 'Você não tem essa permissão.' }
     if (locked.has(k)) return { disabled: true, hint: 'Outra marcada depende desta.' }
@@ -247,7 +247,7 @@ function UserDialog({ target, me, onClose, onSaved }: { target: User | 'new' | n
                   <Checkbox
                     key={it.key}
                     label={it.label}
-                    hint={st.hint ?? it.hint}
+                    tip={[it.hint, st.hint].filter(Boolean).join(' ') || undefined}
                     checked={!it.soon && perms.includes(it.key)}
                     disabled={st.disabled}
                     onChange={(e) => toggle(it.key, e.target.checked)}

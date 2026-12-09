@@ -58,12 +58,14 @@ export const Select = ({ className, ...p }: SelectHTMLAttributes<HTMLSelectEleme
   </span>
 )
 
-export function Checkbox({ label, hint, ...p }: InputHTMLAttributes<HTMLInputElement> & { label: string; hint?: string }) {
+/** `tip`: explicação ao passar o mouse (não ocupa espaço, então não empurra o layout quando muda). */
+export function Checkbox({ label, hint, tip, ...p }: InputHTMLAttributes<HTMLInputElement> & { label: string; hint?: string; tip?: string }) {
   return (
-    <label className="flex cursor-pointer items-start gap-3 py-1">
+    <label title={tip} className="flex cursor-pointer items-start gap-3 py-1 has-disabled:cursor-not-allowed">
       {/* quadrado com contorno; marcado = quadrado cheio por dentro, com uma folga da cor do fundo */}
       <input
         type="checkbox"
+        aria-description={tip}
         {...p}
         className="mt-0.5 size-4 shrink-0 cursor-pointer appearance-none border-2 border-accent bg-transparent checked:bg-accent checked:shadow-[inset_0_0_0_2px_var(--color-bg)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-hover disabled:cursor-not-allowed disabled:border-line disabled:checked:bg-line"
       />

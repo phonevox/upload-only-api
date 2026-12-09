@@ -42,7 +42,7 @@ export function presetOf(list: readonly string[]): 'user' | 'admin' | null {
 export const PERMISSION_GROUPS: { title: string; items: { key: Permission; label: string; hint?: string; soon?: boolean }[] }[] = [
   { title: 'API', items: [
     { key: 'upload', label: 'Enviar' },
-    { key: 'download', label: 'Baixar', soon: true },
+    { key: 'download', label: 'Baixar (em breve)', soon: true },
   ] },
   { title: 'Painel', items: [
     { key: 'panel.view', label: 'Ver' },
