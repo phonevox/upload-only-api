@@ -64,15 +64,26 @@ Só os modos `api` e `all` criam/atualizam as tabelas (`prisma db push`) e o usu
 
 ```sh
 # Postgres local rodando, DATABASE_URL no backend/.env
-cd backend && pnpm install && pnpm seed && pnpm dev     # API + worker em :3000
-cd frontend && pnpm install && pnpm dev                 # painel em :5173 (proxy /v1 -> :3000)
+pnpm install && pnpm -C backend install && pnpm -C frontend install
+cd backend && pnpm exec prisma generate && pnpm seed && cd ..
+pnpm dev     # na raiz: API + worker em :3000 e painel em :5173 (proxy /v1 -> :3000), num terminal só
 ```
 
-Testes: `cd backend && pnpm test`. Os testes de concorrência da fila rodam contra um Postgres real se `TEST_DATABASE_URL` estiver definida (as tabelas do rotator desse banco são apagadas).
+Ou separado: `cd backend && pnpm dev` e `cd frontend && pnpm dev`.
+
+Testes: `cd backend && pnpm test` e `cd frontend && pnpm test` (cores e contraste do tema). Os testes de concorrência da fila rodam contra um Postgres real se `TEST_DATABASE_URL` estiver definida (as tabelas do rotator desse banco são apagadas).
 
 ### Painel
 
 Só admin e superadmin entram. **Cada login invalida o token anterior do mesmo usuário**, então use contas próprias para o painel e nunca a conta de um script de upload. Só superadmin cria, promove, edita ou remove superadmin.
+
+### Painel: aparência
+
+Cada usuário escolhe o tema em `#/aparencia`: modo (sistema, escuro ou claro), um preset ou as próprias cores pela regra 60-30-10 (fundo, secundária, destaque) e, no avançado, cada cor separada por tema. Fica salvo na conta (tabela `UserPreference`, rotas `PUT`/`DELETE /v1/users/me/appearance`), então vale em qualquer navegador. Quem nunca escolheu usa o preset padrão, lima + violeta.
+
+## Créditos
+
+Visual do painel inspirado no cgit do **dacctal**: https://git.symlinx.net/daccfiles
 
 ---
 
