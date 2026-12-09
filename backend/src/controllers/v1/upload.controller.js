@@ -3,6 +3,7 @@ import path from "path";
 import crypto from "crypto";
 import { pipeline } from "stream/promises";
 import { prisma } from "../../prisma/client.js";
+import { auditReq } from "../../services/v1/audit/request.js";
 import { testUpload } from "../../services/v1/upload.service.js";
 import { publishEvent } from "../../utils/events/index.js";
 
@@ -99,7 +100,15 @@ export async function uploadFile(req, res) {
 
     publishEvent("upload.started", { username: req.user.username, filename, path: uploadPath });
 
-    const result = await testUpload(fs.createReadStream(tmpFilePath), filename, uploadPath);
+    const size = (await fs.promises.stat(tmpFilePath).catch(() => null))?.size ?? null;
+    let result;
+    try {
+      result = await testUpload(fs.createReadStream(tmpFilePath), filename, uploadPath);
+    } catch (err) {
+      auditReq(req, 'upload', { target: uploadPath, ok: false, details: { filename, size, error: err?.message || String(err) } });
+      throw err;
+    }
+    auditReq(req, 'upload', { target: uploadPath, details: { filename, size } });
 
     publishEvent("upload.completed", { username: req.user.username, filename, path: uploadPath, result });
     if (req.user.kind === 'service') {

@@ -1,6 +1,7 @@
 import { createServiceAccountSchema, updateServiceAccountSchema } from "../../schemas/v1/service-account.schema.js";
 import { generateServiceToken } from "../../services/v1/service-accounts/token.js";
 import { prisma } from "../../prisma/client.js";
+import { auditReq, diff } from "../../services/v1/audit/request.js";
 
 const NOT_FOUND = { error: "Conta de serviço não encontrada." };
 const DUPLICATE = { error: "Já existe uma conta de serviço com esse nome." };
@@ -37,9 +38,13 @@ export async function createServiceAccount(req, res) {
         const account = await prisma.serviceAccount.create({
             data: { ...parsed.data, tokenHash: hash, tokenPrefix: prefix, createdBy: req.user.username },
         });
+        auditReq(req, 'service.create', { target: account.name, details: { root_path: account.root_path } });
         return res.status(201).send({ account: view(account), token });
     } catch (err) {
-        if (err?.code === "P2002") return res.status(409).send(DUPLICATE);
+        if (err?.code === "P2002") {
+            auditReq(req, 'service.create', { target: parsed.data.name, ok: false, details: { reason: 'already_exists' } });
+            return res.status(409).send(DUPLICATE);
+        }
         throw err;
     }
 }
@@ -47,28 +52,43 @@ export async function createServiceAccount(req, res) {
 export async function updateServiceAccount(req, res) {
     const parsed = updateServiceAccountSchema.safeParse(req.body ?? {});
     if (!parsed.success) return res.status(400).send({ error: parsed.error.format() });
-    return byId(req, res, async (id) => res.send(view(await prisma.serviceAccount.update({ where: { id }, data: parsed.data }))));
+    return byId(req, res, async (id) => {
+        const before = { ...(await prisma.serviceAccount.findUnique({ where: { id } })) }; // cópia: "from" é o valor de agora
+        const account = await prisma.serviceAccount.update({ where: { id }, data: parsed.data });
+        auditReq(req, 'service.update', { target: account.name, details: { changes: diff(before, parsed.data) } });
+        return res.send(view(account));
+    });
 }
 
 export async function regenerateServiceToken(req, res) {
     const { token, hash, prefix } = generateServiceToken();
     return byId(req, res, async (id) => {
         const account = await prisma.serviceAccount.update({ where: { id }, data: { tokenHash: hash, tokenPrefix: prefix } });
+        auditReq(req, 'service.token', { target: account.name, details: { tokenPrefix: prefix } });
         return res.send({ account: view(account), token });
     });
 }
 
 export async function revokeServiceAccount(req, res) {
-    return byId(req, res, async (id) => res.send(view(await prisma.serviceAccount.update({ where: { id }, data: { revokedAt: new Date() } }))));
+    return byId(req, res, async (id) => {
+        const account = await prisma.serviceAccount.update({ where: { id }, data: { revokedAt: new Date() } });
+        auditReq(req, 'service.revoke', { target: account.name });
+        return res.send(view(account));
+    });
 }
 
 export async function restoreServiceAccount(req, res) {
-    return byId(req, res, async (id) => res.send(view(await prisma.serviceAccount.update({ where: { id }, data: { revokedAt: null } }))));
+    return byId(req, res, async (id) => {
+        const account = await prisma.serviceAccount.update({ where: { id }, data: { revokedAt: null } });
+        auditReq(req, 'service.restore', { target: account.name });
+        return res.send(view(account));
+    });
 }
 
 export async function deleteServiceAccount(req, res) {
     return byId(req, res, async (id) => {
-        await prisma.serviceAccount.delete({ where: { id } });
+        const account = await prisma.serviceAccount.delete({ where: { id } });
+        auditReq(req, 'service.delete', { target: account.name, details: { root_path: account.root_path } });
         return res.status(204).send();
     });
 }

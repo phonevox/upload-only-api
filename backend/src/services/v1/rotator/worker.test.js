@@ -58,6 +58,36 @@ const worker = (store, exec, over = {}) =>
   createWorker({ store, exec, log, workerId: over.workerId ?? 'w1', masterDryRun: true, timezone: 'UTC', schedule: vi.fn(() => ({ stop: vi.fn() })), ...over });
 
 describe('worker do rotator', () => {
+  it('avisa o fim de cada execução (concluída e falhada) para a auditoria', async () => {
+    const store = memoryStore();
+    const { exec, calls } = controllableExec();
+    const onFinished = vi.fn();
+    await store.enqueue({ id: 'ok', source: 'cron', requestedDryRun: false });
+    const w = worker(store, exec, { onFinished });
+    await w.tick();
+    calls[0].release();
+    await w.running;
+    expect(onFinished).toHaveBeenCalledWith(expect.objectContaining({ runId: 'ok', status: 'completed', dryRun: true, result: expect.any(Object) }));
+
+    await store.enqueue({ id: 'bad', source: 'http', requestedDryRun: true });
+    await w.tick();
+    calls[1].fail(new Error('drive fora'));
+    await w.running;
+    expect(onFinished).toHaveBeenLastCalledWith(expect.objectContaining({ runId: 'bad', status: 'failed', error: 'drive fora' }));
+  });
+
+  it('um onFinished que lança não quebra o worker', async () => {
+    const store = memoryStore();
+    const { exec, calls } = controllableExec();
+    await store.enqueue({ id: 'r1', source: 'http', requestedDryRun: false });
+    const w = worker(store, exec, { onFinished: () => { throw new Error('x'); } });
+    await w.tick();
+    calls[0].release();
+    await w.running;
+    expect(store.runs.get('r1').status).toBe('completed');
+    expect(store.lock.runId).toBeNull();
+  });
+
   it.each([
     [true, false, true],
     [true, true, true],

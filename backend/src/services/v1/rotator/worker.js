@@ -11,6 +11,7 @@ import { errorMessage } from './util.js'
  */
 export function createWorker({
     store, exec, log, workerId, masterDryRun, timezone,
+    onFinished = () => {}, // ({ runId, status, dryRun, result?, error? }) => void; para a auditoria
     pollMs = 5_000, heartbeatMs = 15_000, staleMs = 120_000,
     schedule = cron.schedule,
 }) {
@@ -67,15 +68,23 @@ export function createWorker({
             () => store.heartbeat(runId, new Date()).catch((e) => log.error({ runId, err: errorMessage(e) }, 'falha no heartbeat')),
             heartbeatMs,
         )
+        let outcome
         try {
             const result = await exec({ runId, dryRun })
             await store.finishRun(runId, { status: 'completed', result })
+            outcome = { runId, status: 'completed', dryRun, result }
         } catch (err) {
             log.error({ runId, err: errorMessage(err) }, 'execução falhou')
             await store.finishRun(runId, { status: 'failed', error: errorMessage(err) })
+            outcome = { runId, status: 'failed', dryRun, error: errorMessage(err) }
         } finally {
             clearInterval(hb)
             await store.releaseLock(runId)
+        }
+        try {
+            await onFinished(outcome)
+        } catch (err) {
+            log.error({ runId, err: errorMessage(err) }, 'falha ao avisar o fim da execução')
         }
     }
 

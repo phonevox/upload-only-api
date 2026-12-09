@@ -3,6 +3,7 @@ import { generateHash, comparePassword } from "../../utils/bcrypt/index.js";
 import { tokenify, verifyToken } from "../../utils/jwt/index.js";
 import { prisma } from "../../prisma/client.js";
 import { publishEvent } from "../../utils/events/index.js";
+import { auditReq, diff } from "../../services/v1/audit/request.js";
 
 // só superadmin cria, promove, edita ou remove superadmin
 const forbidsSuperadmin = (actor, ...roles) => actor.role !== 'superadmin' && roles.includes('superadmin');
@@ -27,10 +28,12 @@ export async function registerUser(req, res) {
     const role = validatedData.role ?? 'user';
 
     if (forbidsSuperadmin(req.user, role)) {
+        auditReq(req, 'user.create', { target: username, ok: false, details: { reason: 'forbidden_superadmin', role } });
         return res.status(403).send(SUPERADMIN_ONLY);
     }
 
     if (await prisma.user.findUnique({ where: { username } })) {
+        auditReq(req, 'user.create', { target: username, ok: false, details: { reason: 'already_exists' } });
         return res.status(409).send({ error: "User already exists" });
     }
 
@@ -58,6 +61,7 @@ export async function registerUser(req, res) {
     req.logger.trace("Root path is: " + user.root_path);
 
     publishEvent("user.registered", { username: user.username, role: user.role });
+    auditReq(req, 'user.create', { target: user.username, details: { role: user.role, email: user.email, root_path: user.root_path } });
 
     return res.status(201).send({
         username: user.username,
@@ -80,11 +84,13 @@ export async function loginUser(req, res) {
 
     const user = await prisma.user.findUnique({ where: { username } });
     if (!user) {
+        auditReq(req, 'auth.login', { actor: username, ok: false, details: { reason: 'invalid_credentials' } });
         return res.status(401).send({ error: "Invalid credentials" });
     }
 
     const isValidPassword = await comparePassword(password, user.password);
     if (!isValidPassword) {
+        auditReq(req, 'auth.login', { actor: username, ok: false, details: { reason: 'invalid_credentials' } });
         return res.status(401).send({ error: "Invalid credentials" });
     }
 
@@ -96,6 +102,7 @@ export async function loginUser(req, res) {
     });
 
     publishEvent("user.login", { username, role: user.role });
+    auditReq(req, 'auth.login', { actor: username, details: { role: user.role } });
 
     return res.status(200).send({
         token: token
@@ -124,6 +131,7 @@ export async function updateUser(req, res) {
         return res.status(404).send({ error: "User not found." });
     }
     if (forbidsSuperadmin(req.user, existingUser.role, role)) {
+        auditReq(req, 'user.update', { target: username, ok: false, details: { reason: 'forbidden_superadmin' } });
         return res.status(403).send(SUPERADMIN_ONLY);
     }
     if (email) {
@@ -139,10 +147,12 @@ export async function updateUser(req, res) {
     if (root_path !== undefined) updateData.root_path = root_path;
     if (password !== undefined) updateData.password = await generateHash(password);
 
+    const changes = diff(existingUser, updateData); // antes do update: "from" é o valor de agora
     const updatedUser = await prisma.user.update({
         where: { username },
         data: updateData,
     });
+    auditReq(req, 'user.update', { target: username, details: { changes } });
 
     return res.status(200).send({
         id: updatedUser.id,
@@ -171,10 +181,12 @@ export async function deleteUser(req, res) {
         return res.status(200).send({ message: "User does not exist." });
     }
     if (forbidsSuperadmin(req.user, user.role)) {
+        auditReq(req, 'user.delete', { target: username, ok: false, details: { reason: 'forbidden_superadmin' } });
         return res.status(403).send(SUPERADMIN_ONLY);
     }
 
     await prisma.user.delete({ where: { username } });
+    auditReq(req, 'user.delete', { target: username, details: { role: user.role } });
 
     req.logger.warn(`User '${username}' deleted by user ${req.user.username} (${req.user.role})");`);    
 

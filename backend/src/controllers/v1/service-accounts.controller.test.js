@@ -32,7 +32,11 @@ vi.mock("../../prisma/client.js", () => ({
   },
 }));
 
+vi.mock("../../services/v1/audit/index.js", () => ({ audit: vi.fn(async () => {}) }));
+
 import { buildApp } from "../../../test/helpers/build-app.js";
+import { audit } from "../../services/v1/audit/index.js";
+const audited = (action) => audit.mock.calls.map((c) => c[0]).filter((e) => e.action === action);
 import { hashServiceToken } from "../../services/v1/service-accounts/token.js";
 
 const SECRET = "test-secret";
@@ -137,5 +141,28 @@ describe("/v1/service-accounts", () => {
     const h = { authorization: `Bearer ${tk}` };
     expect((await call("GET", "", h)).statusCode).toBe(401);
     expect((await app.inject({ method: "GET", url: "/v1/users/me", headers: h })).statusCode).toBe(401);
+  });
+});
+
+describe("auditoria de centrais", () => {
+  beforeEach(() => audit.mockClear());
+  it("criar, gerar token, revogar, reativar e apagar ficam registrados, sem o token", async () => {
+    const { account, token: tk } = (await create()).json();
+    await call("POST", `/${account.id}/token`, admin);
+    await call("POST", `/${account.id}/revoke`, admin);
+    await call("POST", `/${account.id}/restore`, admin);
+    await call("PATCH", `/${account.id}`, admin, { description: "sp" });
+    await call("DELETE", `/${account.id}`, admin);
+    for (const a of ["service.create", "service.token", "service.revoke", "service.restore", "service.update", "service.delete"]) {
+      expect(audited(a)[0], a).toMatchObject({ actorType: "user", actor: "boss", target: "123-456-acme", ok: true });
+    }
+    expect(audited("service.update")[0].details.changes.description).toEqual({ from: null, to: "sp" });
+    expect(JSON.stringify(audit.mock.calls)).not.toContain(tk);
+  });
+  it("nome repetido entra como falha", async () => {
+    await create();
+    audit.mockClear();
+    await create();
+    expect(audited("service.create")[0]).toMatchObject({ target: "123-456-acme", ok: false });
   });
 });

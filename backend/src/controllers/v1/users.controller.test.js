@@ -22,7 +22,11 @@ vi.mock("../../prisma/client.js", () => ({
   },
 }));
 
+vi.mock("../../services/v1/audit/index.js", () => ({ audit: vi.fn(async () => {}) }));
+
 import { buildApp } from "../../../test/helpers/build-app.js";
+import { audit } from "../../services/v1/audit/index.js";
+const audited = (action) => audit.mock.calls.map((c) => c[0]).filter((e) => e.action === action);
 
 const SECRET = "test-secret";
 let app;
@@ -91,5 +95,42 @@ describe("/v1/users/me/appearance", () => {
     expect((await req("DELETE", "/v1/users/me/appearance", as("boss"))).statusCode).toBe(204);
     expect((await req("DELETE", "/v1/users/me/appearance", as("boss"))).statusCode).toBe(204);
     expect((await req("GET", "/v1/users/me", as("boss"))).json().appearance).toBeNull();
+  });
+});
+
+describe("auditoria de pessoas e login", () => {
+  beforeEach(() => audit.mockClear());
+
+  it("criar, editar (senha só como 'alterada') e apagar ficam registrados", async () => {
+    const boss = as("boss");
+    await req("POST", "/v1/users/register", boss, { username: "ana", password: "segredo1", role: "user" });
+    expect(audited("user.create")[0]).toMatchObject({ actorType: "user", actor: "boss", target: "ana", ok: true });
+
+    await req("PATCH", "/v1/users/ana", boss, { password: "outra123", root_path: "/x" });
+    const upd = audited("user.update")[0];
+    expect(upd).toMatchObject({ actor: "boss", target: "ana", ok: true });
+    expect(upd.details.changes.password).toBe("alterada");
+    expect(upd.details.changes.root_path).toEqual({ from: null, to: "/x" });
+    expect(JSON.stringify(upd)).not.toContain("outra123");
+
+    await req("DELETE", "/v1/users/ana", boss);
+    expect(audited("user.delete")[0]).toMatchObject({ actor: "boss", target: "ana", ok: true });
+  });
+
+  it("recusa por papel entra como falha", async () => {
+    addUser("adm", "admin");
+    await req("POST", "/v1/users/register", as("adm"), { username: "sup2", password: "segredo1", role: "superadmin" });
+    expect(audited("user.create")[0]).toMatchObject({ actor: "adm", target: "sup2", ok: false });
+  });
+
+  it("login certo e errado ficam registrados, sem a senha", async () => {
+    await req("POST", "/v1/users/register", as("boss"), { username: "bia", password: "segredo1" });
+    audit.mockClear();
+    await req("POST", "/v1/users/login", {}, { username: "bia", password: "errada11" });
+    await req("POST", "/v1/users/login", {}, { username: "bia", password: "segredo1" });
+    const [bad, good] = audited("auth.login");
+    expect(bad).toMatchObject({ actor: "bia", ok: false, details: { reason: "invalid_credentials" } });
+    expect(good).toMatchObject({ actor: "bia", ok: true });
+    expect(JSON.stringify(audit.mock.calls)).not.toContain("segredo1");
   });
 });

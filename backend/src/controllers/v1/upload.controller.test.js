@@ -14,7 +14,11 @@ vi.mock("../../services/v1/upload.service.js", () => ({
 
 import { prisma } from "../../prisma/client.js";
 import { testUpload } from "../../services/v1/upload.service.js";
+vi.mock("../../services/v1/audit/index.js", () => ({ audit: vi.fn(async () => {}) }));
+
 import { buildApp } from "../../../test/helpers/build-app.js";
+import { audit } from "../../services/v1/audit/index.js";
+const audited = (action) => audit.mock.calls.map((c) => c[0]).filter((e) => e.action === action);
 import { buildMultipart } from "../../../test/helpers/multipart.js";
 import { generateServiceToken } from "../../services/v1/service-accounts/token.js";
 
@@ -279,5 +283,29 @@ describe("POST /v1/upload com token de conta de serviço", () => {
       expect(res.statusCode, t).toBe(401);
     }
     expect(testUpload).not.toHaveBeenCalled();
+  });
+});
+
+describe("auditoria de upload", () => {
+  beforeEach(() => audit.mockClear());
+  const file = () => buildMultipart([{ type: "field", name: "path", value: "/configuration" }, { type: "file", name: "file", filename: "bkp.tar.gz", value: "abc" }]);
+  const send = (token) => { const p = file(); return app.inject({ method: "POST", url: "/v1/upload", headers: { authorization: `Bearer ${token}`, "content-type": p.contentType }, payload: p.body }); };
+
+  it("upload de central grava sucesso com o caminho", async () => {
+    await send(SVC.token);
+    expect(audited("upload")[0]).toMatchObject({ actorType: "service", actor: "svc:123-456-acme", ok: true, target: "clientes/123-456-acme/configuration", details: { filename: "bkp.tar.gz" } });
+  });
+  it("token recusado grava falha sem ator e sem o token", async () => {
+    await send(REVOKED.token);
+    await send("uoe_svc_abc");
+    const [revoked, broken] = audited("upload");
+    expect(revoked).toMatchObject({ actor: null, ok: false, details: { reason: "revoked", account: "velha" } });
+    expect(broken).toMatchObject({ actor: null, ok: false, details: { reason: "invalid_token" } });
+    expect(JSON.stringify(audit.mock.calls)).not.toContain(REVOKED.token);
+  });
+  it("erro no Drive grava falha", async () => {
+    testUpload.mockRejectedValueOnce(new Error("drive caiu"));
+    await send(SVC.token);
+    expect(audited("upload")[0]).toMatchObject({ actor: "svc:123-456-acme", ok: false, details: { error: "drive caiu" } });
   });
 });

@@ -2,6 +2,7 @@ import { prisma } from '../prisma/client.js'
 import { logging } from '../utils/logging/index.js'
 import { verifyToken } from '../utils/jwt/index.js'
 import { hashServiceToken, isServiceToken, SERVICE_TOKEN_PREFIX } from '../services/v1/service-accounts/token.js'
+import { audit } from '../services/v1/audit/index.js'
 
 export async function requireAuth(req, reply) {
     const logger = logging.getLogger(`${req?.logger?.name}.requireAuth`)
@@ -56,6 +57,9 @@ export async function requireUploader(req, reply) {
         : null
     if (!account || account.revokedAt) {
         logger.warn(`Service token rejected (${account ? 'revoked' : 'unknown'})`)
+        // ator nulo: o token não prova quem é; a conta (se existe) vai só nos detalhes
+        audit({ actorType: 'service', actor: null, action: 'upload', ok: false, ip: req.ip ?? null,
+            details: account ? { reason: 'revoked', account: account.name } : { reason: 'invalid_token' } })
         return reply.code(401).send({ message: 'Invalid token' })
     }
     req.user = { kind: 'service', id: account.id, username: `svc:${account.name}`, role: null, email: null, root_path: account.root_path }

@@ -1,4 +1,4 @@
-import { describe, it, expect, vi, beforeAll } from "vitest";
+import { describe, it, expect, vi, beforeAll, beforeEach } from "vitest";
 import jwt from "jsonwebtoken";
 
 // Banco em memória: usuários (por token), a config do rotator, execuções e workers.
@@ -30,7 +30,11 @@ const byNewest = (rows) => [...rows].sort((a, b) => b.queuedAt - a.queuedAt);
 const matches = (r, where = {}) =>
   (!where.status?.in || where.status.in.includes(r.status)) && (!where.status?.notIn || !where.status.notIn.includes(r.status));
 
+vi.mock("../../services/v1/audit/index.js", () => ({ audit: vi.fn(async () => {}) }));
+
 import { buildApp } from "../../../test/helpers/build-app.js";
+import { audit } from "../../services/v1/audit/index.js";
+const audited = (action) => audit.mock.calls.map((c) => c[0]).filter((e) => e.action === action);
 
 const SECRET = "test-secret";
 let app, admin, user;
@@ -104,5 +108,23 @@ describe("/v1/rotator", () => {
     expect((await app.inject({ method: "GET", url: "/v1/rotator/runs?limit=5", headers: admin })).json().data).toHaveLength(1);
     expect((await app.inject({ method: "GET", url: "/v1/rotator/runs?limit=999", headers: admin })).statusCode).toBe(400);
     expect((await app.inject({ method: "GET", url: "/v1/rotator/runs/nope", headers: admin })).statusCode).toBe(404);
+  });
+});
+
+describe("auditoria de retenção e rotator", () => {
+  beforeEach(() => audit.mockClear());
+  it("mudar a retenção grava antes e depois", async () => {
+    await app.inject({ method: "GET", url: "/v1/rotator/config", headers: admin });
+    const before = db.config.rotatePeriodDays;
+    await app.inject({ method: "PATCH", url: "/v1/rotator/config", headers: admin, payload: { rotatePeriodDays: before + 7 } });
+    expect(audited("retention.update")[0]).toMatchObject({ actor: "boss", ok: true, details: { changes: { rotatePeriodDays: { from: before, to: before + 7 } } } });
+  });
+  it("pedir execução grava o pedido; repetido entra como falha", async () => {
+    db.runs = [];
+    await app.inject({ method: "POST", url: "/v1/rotator/runs?dryRun=true", headers: admin });
+    await app.inject({ method: "POST", url: "/v1/rotator/runs", headers: admin });
+    const [first, second] = audited("rotator.request");
+    expect(first).toMatchObject({ actor: "boss", ok: true, details: { dryRun: true } });
+    expect(second).toMatchObject({ ok: false, details: { reason: "already_pending" } });
   });
 });
