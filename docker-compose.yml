@@ -1,9 +1,76 @@
+# Tudo numa máquina: Postgres + backend (API + 1 worker) + painel.
+#
+#   docker compose up -d --build                                   # sobe tudo
+#   docker compose --profile scale up -d --scale worker=3          # + 3 workers extras nesta máquina
+#
+# Worker em outra máquina: mesma imagem do backend com APP_MODE=worker e DATABASE_URL
+# apontando para este Postgres (descomente "ports" no serviço db). Veja o README.
+#
+# Segredos e config do backend (Google, Discord, JWT, ROTATOR_*): backend/.env (copie de backend/.env.example).
+
+x-backend: &backend
+  build: ./backend
+  restart: unless-stopped
+  env_file: ./backend/.env
+  volumes:
+    - ./backend/logs:/app/logs
+
 services:
-  app:
-    build: .
-    ports:
-      - "${DOCKER_PORT_EXTERNAL:-3000}:${DOCKER_PORT_INTERNAL:-3000}"
+  db:
+    image: postgres:17-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: upload
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-upload}
+      POSTGRES_DB: upload
     volumes:
-      - ./db.sqlite:/app/src/prisma/db
-    env_file:
-      - .env
+      - pgdata:/var/lib/postgresql/data
+    # ports:
+    #   - "5432:5432"   # só se houver worker em outra máquina (restrinja no firewall)
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U upload -d upload"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+  backend:
+    <<: *backend
+    environment:
+      APP_MODE: all
+      FASTIFY_PORT: 3000
+      DATABASE_URL: postgresql://upload:${POSTGRES_PASSWORD:-upload}@db:5432/upload
+    ports:
+      - "${API_PORT:-3000}:3000"
+    depends_on:
+      db:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://127.0.0.1:3000/health >/dev/null || exit 1"]
+      interval: 10s
+      timeout: 5s
+      start_period: 40s
+      retries: 5
+
+  # workers extras (só com --profile scale). O backend acima já roda um worker.
+  worker:
+    <<: *backend
+    profiles: [scale]
+    environment:
+      APP_MODE: worker
+      DATABASE_URL: postgresql://upload:${POSTGRES_PASSWORD:-upload}@db:5432/upload
+    depends_on:
+      backend:
+        condition: service_healthy # o backend cria as tabelas antes
+
+  frontend:
+    build: ./frontend
+    restart: unless-stopped
+    environment:
+      API_UPSTREAM: http://backend:3000
+    ports:
+      - "${PANEL_PORT:-8080}:80"
+    depends_on:
+      - backend
+
+volumes:
+  pgdata:

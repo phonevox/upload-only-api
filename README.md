@@ -1,6 +1,63 @@
 # Upload-Only Endpoint API
 
-API REST simples para upload de arquivos com autenticação, usando Fastify, Prisma (SQLite) e integração com Google Drive.
+API de upload para o Google Drive, rotator de backups e painel web.
+
+```
+backend/    API (Fastify + Prisma/PostgreSQL) e worker do rotator. Mesma imagem, modo por APP_MODE.
+frontend/   painel (React + Vite), servido por nginx em produção.
+docker-compose.yml   sobe tudo numa máquina.
+```
+
+## Subindo
+
+**Tudo numa máquina** (Postgres + backend com API e 1 worker + painel):
+
+```sh
+cp backend/.env.example backend/.env   # preencha Google, JWT_SECRET, ROTATOR_*
+docker compose up -d --build
+```
+
+Painel em `http://localhost:8080`, API em `http://localhost:3000`. Portas: `PANEL_PORT` e `API_PORT`. Senha do Postgres: `POSTGRES_PASSWORD`.
+
+**Mais workers na mesma máquina:** `docker compose --profile scale up -d --scale worker=3`.
+
+**Worker em outra máquina:** mesma imagem do backend, só com o worker:
+
+```sh
+docker build -t upload-backend ./backend
+docker run -d --env-file backend/.env \
+  -e APP_MODE=worker \
+  -e DATABASE_URL=postgresql://upload:SENHA@HOST_DO_POSTGRES:5432/upload \
+  upload-backend
+```
+
+O Postgres precisa estar acessível dessa máquina (descomente `ports` do serviço `db` e restrinja no firewall).
+
+**Frontend separado:** `docker build -t upload-panel ./frontend` e rode com `-e API_UPSTREAM=http://HOST_DA_API:3000`. O nginx repassa `/v1` para lá.
+
+### Modos do backend (`APP_MODE`)
+
+| Modo | O que sobe |
+|---|---|
+| `all` (padrão) | API + 1 worker no mesmo processo |
+| `api` | só a API. Execuções ficam na fila até algum worker pegar |
+| `worker` | só o worker do rotator, sem porta HTTP |
+
+Só os modos `api` e `all` criam/atualizam as tabelas (`prisma db push`) e o usuário root no boot.
+
+### Desenvolvimento
+
+```sh
+# Postgres local rodando, DATABASE_URL no backend/.env
+cd backend && pnpm install && pnpm seed && pnpm dev     # API + worker em :3000
+cd frontend && pnpm install && pnpm dev                 # painel em :5173 (proxy /v1 -> :3000)
+```
+
+Testes: `cd backend && pnpm test`. Os testes de concorrência da fila rodam contra um Postgres real se `TEST_DATABASE_URL` estiver definida (as tabelas do rotator desse banco são apagadas).
+
+### Painel
+
+Só admin e superadmin entram. **Cada login invalida o token anterior do mesmo usuário**, então use contas próprias para o painel e nunca a conta de um script de upload. Só superadmin cria, promove, edita ou remove superadmin.
 
 ---
 
@@ -18,7 +75,7 @@ Para o upload, é necessário estar autenticado com o token de um usuário. Por 
 
 - Node.js (ES Modules)  
 - Fastify (framework web)  
-- Prisma ORM com SQLite local (`db.sqlite`)  
+- Prisma ORM com PostgreSQL  
 - Google Drive API para armazenamento de arquivos  
 - Autenticação JWT com roles (utilizado apenas nas rotas de usuários) e permissões  
 - Logging customizado ([logging-js](https://github.com/adriankubinyete/logging-js))
@@ -85,9 +142,12 @@ Content-Type: application/json
 
 ## Rotator de backups
 
-Roda dentro da API (antigo `pbackup-file-rotator`). Num horário agendado, percorre `<pasta de clientes>/<empresa>/configuration` e as pastas manuais. Apaga **permanentemente** os backups com mais de N dias e avisa no Discord quando algo foge do esperado. Se todos os arquivos de uma pasta venceram, o mais novo fica preservado (ancorado).
+Antigo `pbackup-file-rotator`. Num horário agendado, percorre `<pasta de clientes>/<empresa>/configuration` e as pastas manuais. Apaga **permanentemente** os backups com mais de N dias e avisa no Discord quando algo foge do esperado. Se todos os arquivos de uma pasta venceram, o mais novo fica preservado (ancorado).
 
-- **`ROTATOR_DRY_RUN`** (env, padrão `true`): enquanto não for `false`, nada é apagado. A API não consegue mudar isso.
+- A API só **enfileira** execuções (tabela `RotatorRun`). Um worker pega a próxima da fila. Uma trava no banco garante uma execução por vez entre todos os workers: mais workers dão redundância, não velocidade.
+- O cron roda nos workers. Com N workers, o disparo agendado entra na fila uma vez só.
+- Worker que parar de dar sinal por 2 min tem a execução marcada `interrupted` e a trava liberada para outro.
+- **`ROTATOR_DRY_RUN`** (env **do worker**, padrão `true`): enquanto não for `false`, nada é apagado. A API e o painel não conseguem mudar isso.
 - O resto da config fica no banco e é editado pela API. Na primeira vez, ela nasce de `ROTATOR_CLIENTS_FOLDER_ID` e `ROTATOR_MANUAL_ROTATE`.
 - Credencial do Drive: usa a mesma OAuth do upload (precisa do escopo `drive` completo) ou uma service account via `ROTATOR_GOOGLE_SERVICE_ACCOUNT_FILE`/`_JSON`.
 - **Nunca rode junto** com o container antigo do `pbackup-file-rotator` nem com o workflow n8n.
@@ -97,19 +157,19 @@ Rotas (admin/superadmin):
 | Rota | Descrição |
 |---|---|
 | `GET /v1/rotator/config` | config atual |
-| `PATCH /v1/rotator/config` | altera `schedulerEnabled`, `cronSchedule`, `rotatePeriodDays`, `clientsFolderId`, `configurationFolderName`, `manualRotate` (`[{id,name}]`), `concurrency`. Reagenda na hora |
-| `GET /v1/rotator/status` | dry-run mestre, agendamento, execução em andamento e resumo da última |
-| `POST /v1/rotator/runs[?dryRun=true]` | dispara uma execução (202; 409 se já houver uma rodando) |
+| `PATCH /v1/rotator/config` | altera `schedulerEnabled`, `cronSchedule`, `rotatePeriodDays`, `clientsFolderId`, `configurationFolderName`, `manualRotate` (`[{id,name}]`), `concurrency`. Os workers aplicam em segundos |
+| `GET /v1/rotator/status` | workers online (com dry-run e cron de cada um), execução rodando, fila e última execução |
+| `POST /v1/rotator/runs[?dryRun=true]` | enfileira uma execução (202; 409 se já houver uma na fila ou rodando) |
 | `GET /v1/rotator/runs[?limit=20&offset=0]` | histórico (resumo), mais recentes primeiro |
 | `GET /v1/rotator/runs/:id` | execução completa (pastas, arquivos vencidos, falhas); `:id` pode ser `last` |
 
-O histórico fica no banco (`RotatorRun`). Execuções que estavam rodando quando o processo caiu viram `interrupted` no próximo boot.
+O histórico fica no banco (`RotatorRun`), sem limpeza automática.
 
 ---
 
 ## Variáveis de ambiente (.env)
 
-Consulte o arquivo `.env.example`.
+Consulte `backend/.env.example`.
 
 ---
 
