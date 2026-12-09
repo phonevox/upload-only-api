@@ -145,7 +145,7 @@ function ConfigForm({ saved, onSaved }: { saved: RotatorConfig; onSaved: (c: Rot
               />
             </div>
           </div>
-          </div>
+        </div>
       </Card>
 
       <Card title="Pastas">
