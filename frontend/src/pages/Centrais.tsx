@@ -218,14 +218,16 @@ function AccountForm({ account, onClose, onSaved }: { account: ServiceAccount | 
             <Input aria-label="Empresa" placeholder="empresa" value={conv.empresa} onChange={(e) => setConvField('empresa', e.target.value)} />
           </fieldset>
         )}
+        <div className={isNew ? 'grid gap-4 sm:grid-cols-2' : 'contents'}>
         {isNew && (
-          <Field label="Nome" error={errors.name} hint="Letras minúsculas, números e -; não dá para mudar depois.">
+          <Field label="Nome" error={errors.name} help="Letras minúsculas, números e -. É o que identifica a central na pasta e na auditoria, e não dá para mudar depois.">
             {(f) => <Input id={f.id} aria-describedby={f.describedBy} aria-invalid={f.invalid} value={name} onChange={(e) => setName(e.target.value)} className="font-mono" spellCheck={false} autoComplete="off" />}
           </Field>
         )}
-        <Field label="Nome de exibição (opcional)" error={errors.displayName} hint="É como a central aparece no painel. O nome técnico, usado na pasta e na auditoria, não muda.">
+        <Field label="Nome de exibição (opcional)" error={errors.displayName}>
           {(f) => <Input id={f.id} aria-describedby={f.describedBy} aria-invalid={f.invalid} value={displayName} onChange={(e) => setDisplayName(e.target.value)} maxLength={100} placeholder="ex.: Padaria do Zé, matriz" />}
         </Field>
+        </div>
         <Field label="Pasta no Drive" error={errors.root_path} hint="Os backups da central caem dentro dela.">
           {(f) => <Input id={f.id} aria-describedby={f.describedBy} aria-invalid={f.invalid} value={rootPath} onChange={(e) => setRootPath(e.target.value)} className="font-mono" spellCheck={false} autoComplete="off" />}
         </Field>

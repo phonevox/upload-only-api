@@ -34,14 +34,19 @@ export function Button({ variant = 'secondary', pending, className, children, di
 export const Spinner = () => <span aria-hidden="true" className="inline-block w-[1ch] animate-pulse">_</span>
 
 // ---------- Campos ----------
-export function Field({ label, hint, error, children }: { label: string; hint?: ReactNode; error?: string; children: (ids: { id: string; describedBy?: string; invalid: boolean }) => ReactNode }) {
+/** `help`: explicação num [?] ao lado do rótulo (balão no hover/foco), para não ocupar linha embaixo do campo. */
+export function Field({ label, hint, help, error, children }: { label: string; hint?: ReactNode; help?: string; error?: string; children: (ids: { id: string; describedBy?: string; invalid: boolean }) => ReactNode }) {
   const id = useId()
   const hintId = hint ? `${id}-hint` : undefined
+  const helpId = help ? `${id}-help` : undefined
   const errId = error ? `${id}-err` : undefined
   return (
     <div className="flex min-w-0 flex-col gap-1.5">
-      <label htmlFor={id} className="text-sm text-muted">{label}</label>
-      {children({ id, describedBy: [hintId, errId].filter(Boolean).join(' ') || undefined, invalid: !!error })}
+      <span className="flex items-center gap-1.5">
+        <label htmlFor={id} className="text-sm text-muted">{label}</label>
+        {help && <Help id={helpId!} text={help} />}
+      </span>
+      {children({ id, describedBy: [hintId, helpId, errId].filter(Boolean).join(' ') || undefined, invalid: !!error })}
       {hint && <p id={hintId} className="text-xs text-muted">{hint}</p>}
       {error && <p id={errId} className="text-xs text-danger">{error}</p>}
     </div>
@@ -74,6 +79,18 @@ export function Checkbox({ label, hint, tip, ...p }: InputHTMLAttributes<HTMLInp
         {hint && <span className="block text-xs text-muted">{hint}</span>}
       </span>
     </label>
+  )
+}
+
+/** [?] com balão: aparece no hover e no foco do teclado; o texto também é lido pelo leitor de tela. */
+export function Help({ id, text }: { id?: string; text: string }) {
+  return (
+    <span className="group relative inline-flex">
+      <span tabIndex={0} aria-label="Ajuda" className="cursor-help text-xs text-link hover:bg-hover hover:text-hover-ink focus-visible:bg-hover focus-visible:text-hover-ink">[?]</span>
+      <span id={id} role="tooltip" className="pointer-events-none invisible absolute bottom-full left-0 z-30 mb-1 w-64 bg-ink px-2.5 py-1.5 text-xs text-bg opacity-0 transition-opacity group-focus-within:visible group-focus-within:opacity-100 group-hover:visible group-hover:opacity-100">
+        {text}
+      </span>
+    </span>
   )
 }
 
