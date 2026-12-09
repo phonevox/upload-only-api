@@ -5,6 +5,7 @@ import { createWorker } from './services/v1/rotator/worker.js'
 import { DiscordWebhookNotifier } from './services/v1/rotator/discord.js'
 import { GoogleDriveGateway } from './services/v1/rotator/drive.js'
 import { runRotation } from './services/v1/rotator/run.js'
+import { hasTargets } from './services/v1/rotator/targets.js'
 import { audit, purgeAudit } from './services/v1/audit/index.js'
 import { runAuditEvent } from './services/v1/audit/run.js'
 
@@ -38,7 +39,7 @@ export function startWorker() {
         // Config lida do banco a cada execução: mudanças valem já na próxima.
         exec: async (opts) => {
             const c = await store.getConfig()
-            if (!c.clientsFolderId) throw new Error('clientsFolderId não configurado (PATCH /v1/rotator/config)')
+            if (!hasTargets(c)) throw new Error('Nenhuma pasta configurada: informe a pasta de clientes ou outra pasta de backup na retenção.')
             return runRotation(
                 {
                     drive: GoogleDriveGateway.fromEnv(),

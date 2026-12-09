@@ -12,6 +12,9 @@ import { errorMessage, mapLimit } from './util.js';
  * opts: { clientsFolderId, configurationFolderName, manual: [{id, name}], rotatePeriodDays, keepLastFile, concurrency }
  * Failure: { stage: 'targets' | 'list' | 'delete', target, message }
  */
+/** Há o que rotacionar? A pasta de clientes ou ao menos uma das outras pastas. */
+export const hasTargets = (c) => !!c?.clientsFolderId || (c?.manualRotate?.length ?? 0) > 0;
+
 export async function resolveRotables(drive, opts, log) {
   const failures = [];
   const byId = new Map();
@@ -20,7 +23,8 @@ export async function resolveRotables(drive, opts, log) {
     byId.set(m.id, { id: m.id, name: m.name, rotatePeriodDays: opts.rotatePeriodDays, keepLastFile: opts.keepLastFile });
   }
 
-  const companies = await drive.listSubfolders(opts.clientsFolderId);
+  // sem pasta de clientes, só as outras pastas
+  const companies = opts.clientsFolderId ? await drive.listSubfolders(opts.clientsFolderId) : [];
   log.info({ companies: companies.length }, 'empresas encontradas');
 
   const perCompany = await mapLimit(companies, opts.concurrency, async (company) => {

@@ -128,3 +128,10 @@ describe("auditoria de retenção e rotator", () => {
     expect(second).toMatchObject({ ok: false, details: { reason: "already_pending" } });
   });
 });
+
+describe("pasta de clientes opcional", () => {
+  it("dá para apagar o ID da pasta de clientes", async () => {
+    const res = await app.inject({ method: "PATCH", url: "/v1/rotator/config", headers: admin, payload: { clientsFolderId: null } });
+    expect(res.statusCode).toBe(200);
+  });
+});

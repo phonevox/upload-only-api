@@ -4,8 +4,7 @@ import { useState, type FormEvent } from 'react'
 import { flushSync } from 'react-dom'
 import { api, ApiError, errorText, type RotatorConfig, type RotatorStatus } from '../api'
 import { useResource } from '../useResource'
-import { Alert, Button, Card, Checkbox, ErrorState, Field, Input, PageHeader, PullToRefresh, RefreshButton, Skeleton, useToast } from '../ui/ui'
-import { IconPlus, IconTrash } from '../ui/icons'
+import { Alert, Button, Card, Checkbox, ErrorState, Field, Help, Input, PageHeader, PullToRefresh, RefreshButton, Skeleton, useToast } from '../ui/ui'
 import { CronField } from './CronField'
 
 const DRIVE_ID = /^[\w-]{10,}$/
@@ -102,7 +101,6 @@ function ConfigForm({ saved, onSaved }: { saved: RotatorConfig; onSaved: (c: Rot
       concurrency: Number(d.concurrency),
     }
     const patch = Object.fromEntries(Object.entries(next).filter(([k, v]) => JSON.stringify(v) !== JSON.stringify(saved[k as keyof RotatorConfig])))
-    if (patch.clientsFolderId === null) delete patch.clientsFolderId // a API não aceita apagar o ID
     setPending(true)
     try {
       onSaved(await api<RotatorConfig>('/v1/rotator/config', { method: 'PATCH', json: patch }))
@@ -116,6 +114,7 @@ function ConfigForm({ saved, onSaved }: { saved: RotatorConfig; onSaved: (c: Rot
   }
 
   const err = (k: string) => errors[k]
+  const noTargets = !d.clientsFolderId.trim() && d.manualRotate.every((m) => !m.id.trim())
 
   return (
     <form onSubmit={submit} noValidate className="flex flex-col gap-8">
@@ -127,7 +126,7 @@ function ConfigForm({ saved, onSaved }: { saved: RotatorConfig; onSaved: (c: Rot
       <Card title="Onde ficam os backups">
         <div className="flex flex-col gap-4">
           <div className="grid gap-4 sm:grid-cols-2">
-            <Field label="Pasta de clientes (ID no Drive)" error={err('clientsFolderId')} help="Cada subpasta dela é uma empresa. Sem esse ID, nada é limpo.">
+            <Field label="Pasta de clientes (ID no Drive)" error={err('clientsFolderId')} help="Cada subpasta dela é uma empresa. Pode ficar vazia se você usar só outras pastas; sem nenhuma pasta, o resto fica travado.">
               {(f) => <Input id={f.id} aria-describedby={f.describedBy} aria-invalid={f.invalid} value={d.clientsFolderId} onChange={(e) => set('clientsFolderId', e.target.value)} className="font-mono" spellCheck={false} autoComplete="off" />}
             </Field>
             <Field label="Pasta de backup dentro de cada empresa" error={err('configurationFolderName')} help="O nome exato, com as mesmas maiúsculas e minúsculas do Drive.">
@@ -135,33 +134,41 @@ function ConfigForm({ saved, onSaved }: { saved: RotatorConfig; onSaved: (c: Rot
             </Field>
           </div>
 
-          <fieldset className="flex flex-col gap-3">
-            <legend className="mb-1 text-sm text-muted">Outras pastas de backup</legend>
-            <p className="-mt-2 text-xs text-muted">Para backups que não estão dentro da pasta de clientes; o nome serve só para reconhecer nos relatórios.</p>
+          {/* mesma forma dos outros campos: rótulo com [?], cabeçalho das colunas uma vez só, ações como texto */}
+          <fieldset className="flex min-w-0 flex-col gap-1.5">
+            <legend className="mb-1.5 flex items-center gap-1.5 text-sm text-muted">
+              Outras pastas de backup <Help text="Para backups que não estão dentro da pasta de clientes. O nome serve só para reconhecer a pasta nos relatórios." />
+            </legend>
             {err('manualRotate') && <p className="text-xs text-danger">{err('manualRotate')}</p>}
-            {d.manualRotate.length === 0 && <p className="text-sm text-muted">Nenhuma.</p>}
+            {d.manualRotate.length > 0 && (
+              <div aria-hidden="true" className="hidden grid-cols-[1fr_1fr_4.5rem] gap-2 text-xs text-muted sm:grid">
+                <span>nome</span><span>ID no Drive</span>
+              </div>
+            )}
             {d.manualRotate.map((m, i) => (
-              <div key={i} className="flex items-start gap-2">
-                <div className="grid min-w-0 flex-1 gap-2 sm:grid-cols-2">
-                  <Field label={`Nome da pasta ${i + 1}`} error={err(`manual.${i}.name`)}>
-                    {(f) => <Input id={f.id} aria-describedby={f.describedBy} aria-invalid={f.invalid} value={m.name} placeholder="ex.: helpdesk configs" onChange={(e) => set('manualRotate', d.manualRotate.map((x, j) => (j === i ? { ...x, name: e.target.value } : x)))} />}
-                  </Field>
-                  <Field label={`ID da pasta ${i + 1}`} error={err(`manual.${i}.id`)}>
-                    {(f) => <Input id={f.id} aria-describedby={f.describedBy} aria-invalid={f.invalid} value={m.id} className="font-mono" spellCheck={false} autoComplete="off" onChange={(e) => set('manualRotate', d.manualRotate.map((x, j) => (j === i ? { ...x, id: e.target.value } : x)))} />}
-                  </Field>
+              <div key={i} className="grid items-start gap-2 sm:grid-cols-[1fr_1fr_4.5rem]">
+                <div>
+                  <Input aria-label={`Nome da pasta ${i + 1}`} aria-invalid={!!err(`manual.${i}.name`)} value={m.name} placeholder="ex.: helpdesk configs" onChange={(e) => set('manualRotate', d.manualRotate.map((x, j) => (j === i ? { ...x, name: e.target.value } : x)))} />
+                  {err(`manual.${i}.name`) && <p className="mt-1 text-xs text-danger">{err(`manual.${i}.name`)}</p>}
                 </div>
-                <Button variant="ghost" aria-label={`Remover pasta ${m.name || i + 1}`} className="mt-7 px-2.5 text-danger" onClick={() => set('manualRotate', d.manualRotate.filter((_, j) => j !== i))}>
-                  <IconTrash />
+                <div>
+                  <Input aria-label={`ID da pasta ${i + 1}`} aria-invalid={!!err(`manual.${i}.id`)} value={m.id} placeholder="ex.: 1AbCdEfGhIjK" className="font-mono" spellCheck={false} autoComplete="off" onChange={(e) => set('manualRotate', d.manualRotate.map((x, j) => (j === i ? { ...x, id: e.target.value } : x)))} />
+                  {err(`manual.${i}.id`) && <p className="mt-1 text-xs text-danger">{err(`manual.${i}.id`)}</p>}
+                </div>
+                <Button variant="ghost" aria-label={`Remover pasta ${m.name || i + 1}`} className="justify-self-start text-danger" onClick={() => set('manualRotate', d.manualRotate.filter((_, j) => j !== i))}>
+                  remover
                 </Button>
               </div>
             ))}
             <div>
-              <Button onClick={() => set('manualRotate', [...d.manualRotate, { id: '', name: '' }])}><IconPlus /> Adicionar pasta</Button>
+              <Button variant="ghost" className="-ml-2" onClick={() => set('manualRotate', [...d.manualRotate, { id: '', name: '' }])}>+ adicionar pasta</Button>
             </div>
           </fieldset>
         </div>
       </Card>
 
+      {/* sem nenhuma pasta não há o que rotacionar: o resto fica travado (os valores salvos continuam) */}
+      <fieldset disabled={noTargets} title={noTargets ? 'Informe ao menos uma pasta acima.' : undefined} className="flex min-w-0 flex-col gap-8 disabled:opacity-50">
       {/* 2. quanto tempo */}
       <Card title="Retenção">
         <div className="flex flex-col gap-4">
@@ -202,6 +209,8 @@ function ConfigForm({ saved, onSaved }: { saved: RotatorConfig; onSaved: (c: Rot
           </Field>
         </div>
       </details>
+
+      </fieldset>
 
       {/* barra de alterações pendentes */}
       {dirty && (
