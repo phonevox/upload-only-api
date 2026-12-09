@@ -77,6 +77,7 @@ export interface RotatorConfig {
   schedulerEnabled: boolean
   cronSchedule: string
   rotatePeriodDays: number
+  keepLastFile: boolean
   clientsFolderId: string | null
   configurationFolderName: string
   manualRotate: { id: string; name: string }[]

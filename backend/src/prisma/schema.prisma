@@ -40,6 +40,7 @@ model RotatorConfig {
   schedulerEnabled        Boolean @default(true)
   cronSchedule            String  @default("30 7 * * *")
   rotatePeriodDays        Int     @default(7)
+  keepLastFile            Boolean @default(true) // false: uma pasta só com vencidos pode ficar vazia
   clientsFolderId         String?
   configurationFolderName String  @default("configuration")
   manualRotate            String  @default("[]") // JSON: [{ "id": "<folderId>", "name": "<nome exibido>" }]

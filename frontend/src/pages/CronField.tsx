@@ -36,7 +36,7 @@ export function CronField({ value, onChange, error, extra }: { value: string; on
     set(k === 'hourly' ? { kind: 'hourly', every: 6, minute: 0 } : { kind: k, time, days: k === 'weekly' ? [1, 2, 3, 4, 5] : [] })
 
   return (
-    <Field label="Horário" error={error} hint={<>No fuso horário do worker (em cron: <code>{value}</code>). {extra} {toggle}</>}>
+    <Field label="Horário" error={error} hint={toggle}>
       {(f) => (
         <div className="flex flex-wrap items-center gap-2">
           <Select id={f.id} aria-describedby={f.describedBy} aria-invalid={f.invalid} value={simple.kind} onChange={(e) => changeFreq(e.target.value as Freq)} className="!w-auto">

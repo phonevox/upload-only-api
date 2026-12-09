@@ -12,6 +12,15 @@ const file = (id, ageDays) => ({
 });
 
 describe('evaluateFolder', () => {
+  it('com keepLastFile desligado, uma pasta só com vencidos fica sem âncora (tudo expired)', () => {
+    const { files, summary } = evaluateFolder({ ...rotable, keepLastFile: false }, [file('a', 10), file('b', 20)], NOW);
+    expect(files.map((f) => f.status)).toEqual(['expired', 'expired']);
+    expect(summary.anchored).toBe(0);
+  });
+  it('sem keepLastFile na config (registro antigo), continua ancorando o mais novo', () => {
+    const { files } = evaluateFolder(rotable, [file('a', 10), file('b', 20)], NOW);
+    expect(files.map((f) => f.status)).toEqual(['anchored', 'expired']);
+  });
   it('marca como expired só o que passou do período e mantém o resto', () => {
     const { files, summary } = evaluateFolder(
       rotable,

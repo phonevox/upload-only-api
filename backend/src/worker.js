@@ -45,6 +45,7 @@ export function startWorker() {
                         configurationFolderName: c.configurationFolderName,
                         manual: c.manualRotate,
                         rotatePeriodDays: c.rotatePeriodDays,
+                        keepLastFile: c.keepLastFile,
                         concurrency: c.concurrency,
                     },
                 },

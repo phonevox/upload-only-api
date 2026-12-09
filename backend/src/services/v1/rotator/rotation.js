@@ -4,7 +4,7 @@
  * active   -> dentro do período; mantido
  * anchored -> já passou do período, mas é o último backup da pasta; mantido
  *
- * Rotable (pasta sujeita a rotação): { id, name, rotatePeriodDays }
+ * Rotable (pasta sujeita a rotação): { id, name, rotatePeriodDays, keepLastFile? } (keepLastFile ausente = true)
  * DriveItem: { id, name, createdTime (ISO 8601) }
  */
 
@@ -20,14 +20,15 @@ function timestamp(file) {
 /**
  * Regra de rotação de UMA pasta:
  *  - arquivo criado antes de (agora - período) é "expired";
- *  - se TODOS estão expired, o mais novo vira "anchored" e é preservado.
+ *  - se TODOS estão expired, o mais novo vira "anchored" e é preservado
+ *    (a não ser que keepLastFile seja false: aí a pasta pode ficar vazia).
  */
 export function evaluateFolder(rotable, files, now) {
   const sorted = [...files].sort((a, b) => timestamp(b) - timestamp(a)); // mais novo primeiro
   const threshold = now.getTime() - rotable.rotatePeriodDays * DAY_MS;
 
   const statuses = sorted.map((f) => (Date.parse(f.createdTime) < threshold ? 'expired' : 'active'));
-  if (statuses.length > 0 && !statuses.includes('active')) {
+  if (rotable.keepLastFile !== false && statuses.length > 0 && !statuses.includes('active')) {
     statuses[0] = 'anchored';
   }
 

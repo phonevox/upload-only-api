@@ -40,7 +40,7 @@ async function execute(deps, opts) {
     {
       name: `rotator-execution-${formatDateBR(now, deps.timezone)}.json`,
       content: JSON.stringify(
-        { rotate_period_days: targets.rotatePeriodDays, dry_run: opts.dryRun, targets: rotables.map((r) => r.name) },
+        { rotate_period_days: targets.rotatePeriodDays, keep_last_file: targets.keepLastFile !== false, dry_run: opts.dryRun, targets: rotables.map((r) => r.name) },
         null,
         2,
       ),

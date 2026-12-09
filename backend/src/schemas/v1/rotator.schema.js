@@ -7,6 +7,7 @@ export const updateRotatorConfigSchema = z.object({
   schedulerEnabled: z.boolean(),
   cronSchedule: z.string().refine((v) => cron.validate(v), 'Expressão cron inválida'),
   rotatePeriodDays: z.number().int().min(1),
+  keepLastFile: z.boolean(),
   clientsFolderId: driveId,
   configurationFolderName: z.string().min(1),
   manualRotate: z.array(z.object({ id: driveId, name: z.string().min(1) }).strict()),

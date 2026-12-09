@@ -23,7 +23,7 @@ vi.mock("../../prisma/client.js", () => ({
   },
 }));
 const defaults = () => ({
-  id: 1, schedulerEnabled: false, cronSchedule: "30 7 * * *", rotatePeriodDays: 7,
+  id: 1, schedulerEnabled: false, cronSchedule: "30 7 * * *", rotatePeriodDays: 7, keepLastFile: true,
   clientsFolderId: null, configurationFolderName: "configuration", manualRotate: "[]", concurrency: 5,
 });
 const byNewest = (rows) => [...rows].sort((a, b) => b.queuedAt - a.queuedAt);
@@ -70,6 +70,14 @@ describe("/v1/rotator", () => {
     });
     expect(ok.statusCode).toBe(200);
     expect(ok.json()).toMatchObject({ clientsFolderId: "clients-folder-id", manualRotate: [{ id: "manual-folder-1", name: "Manual" }] });
+  });
+
+  it("PATCH config aceita keepLastFile booleano e recusa outro tipo", async () => {
+    const ok = await app.inject({ method: "PATCH", url: "/v1/rotator/config", headers: admin, payload: { keepLastFile: false } });
+    expect(ok.statusCode).toBe(200);
+    expect(ok.json()).toMatchObject({ keepLastFile: false });
+    const bad = await app.inject({ method: "PATCH", url: "/v1/rotator/config", headers: admin, payload: { keepLastFile: "nao" } });
+    expect(bad.statusCode).toBe(400);
   });
 
   it("POST runs enfileira (202), recusa outra pendente (409) e aparece no status/histórico", async () => {

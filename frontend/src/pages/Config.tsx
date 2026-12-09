@@ -1,20 +1,18 @@
 import { useState, type FormEvent } from 'react'
 import { flushSync } from 'react-dom'
-import { api, ApiError, errorText, type RotatorConfig, type RotatorStatus } from '../api'
+import { api, ApiError, errorText, type RotatorConfig } from '../api'
 import { useResource } from '../useResource'
 import { Alert, Button, Card, Checkbox, ErrorState, Field, Input, PageHeader, PullToRefresh, RefreshButton, Skeleton, useToast } from '../ui/ui'
 import { IconPlus, IconTrash } from '../ui/icons'
-import { describeCron } from '../cron'
 import { CronField } from './CronField'
 
 const DRIVE_ID = /^[\w-]{10,}$/
 
 export function ConfigPage() {
   const config = useResource<RotatorConfig>('/v1/rotator/config')
-  const status = useResource<RotatorStatus>('/v1/rotator/status')
 
   return (
-    <PullToRefresh onRefresh={() => Promise.all([config.reload(), status.reload()])}>
+    <PullToRefresh onRefresh={() => config.reload()}>
       <PageHeader
         title="Configuração do rotator"
         description="O que você salvar aqui vale para todos os workers, e eles pegam a mudança sozinhos em alguns segundos."
@@ -24,7 +22,7 @@ export function ConfigPage() {
         <ErrorState error={config.error} onRetry={() => void config.reload()} />
       ) : (
         // key: recarregar descarta o rascunho e recomeça do valor salvo
-        <ConfigForm key={JSON.stringify(config.data)} saved={config.data} status={status.data} onSaved={(c) => config.setData(c)} />
+        <ConfigForm key={JSON.stringify(config.data)} saved={config.data} onSaved={(c) => config.setData(c)} />
       )}
     </PullToRefresh>
   )
@@ -35,15 +33,7 @@ type Draft = Omit<RotatorConfig, 'clientsFolderId' | 'rotatePeriodDays' | 'concu
   rotatePeriodDays: string
   concurrency: string
 }
-const toDraft = (c: RotatorConfig): Draft => ({ ...c, clientsFolderId: c.clientsFolderId ?? '', rotatePeriodDays: String(c.rotatePeriodDays), concurrency: String(c.concurrency) })
-
-/** "hoje os workers rodam todo dia às 07:30" / "hoje nenhum worker está com o agendamento ligado". */
-function workersSchedule(crons: (string | null)[]) {
-  const on = crons.filter((c): c is string => !!c)
-  if (on.length === 0) return 'Hoje nenhum worker está com o agendamento ligado.'
-  const text = on.map(describeCron).join(' e ')
-  return on.length < crons.length ? `Hoje alguns workers rodam ${text} e outros estão com o agendamento desligado.` : `Hoje os workers rodam ${text}.`
-}
+const toDraft = (c: RotatorConfig): Draft => ({ ...c, clientsFolderId: c.clientsFolderId ?? '', rotatePeriodDays: String(c.rotatePeriodDays), keepLastFile: c.keepLastFile ?? true, concurrency: String(c.concurrency) })
 
 /** Validação local (o backend valida de novo; os erros dele também aparecem por campo). */
 function validate(d: Draft) {
@@ -62,7 +52,7 @@ function validate(d: Draft) {
   return e
 }
 
-function ConfigForm({ saved, status, onSaved }: { saved: RotatorConfig; status?: RotatorStatus; onSaved: (c: RotatorConfig) => void }) {
+function ConfigForm({ saved, onSaved }: { saved: RotatorConfig; onSaved: (c: RotatorConfig) => void }) {
   const toast = useToast()
   const initial = toDraft(saved)
   const [d, setD] = useState(initial)
@@ -87,6 +77,7 @@ function ConfigForm({ saved, status, onSaved }: { saved: RotatorConfig; status?:
       schedulerEnabled: d.schedulerEnabled,
       cronSchedule: d.cronSchedule.trim(),
       rotatePeriodDays: Number(d.rotatePeriodDays),
+      keepLastFile: d.keepLastFile,
       clientsFolderId: d.clientsFolderId.trim() || null,
       configurationFolderName: d.configurationFolderName.trim(),
       manualRotate: d.manualRotate.map((m) => ({ id: m.id.trim(), name: m.name.trim() })),
@@ -107,7 +98,6 @@ function ConfigForm({ saved, status, onSaved }: { saved: RotatorConfig; status?:
   }
 
   const err = (k: string) => errors[k]
-  const workersCron = [...new Set(status?.workers.map((w) => w.cronSchedule) ?? [])]
 
   return (
     <form onSubmit={submit} noValidate className="flex flex-col gap-8">
@@ -115,24 +105,31 @@ function ConfigForm({ saved, status, onSaved }: { saved: RotatorConfig; status?:
 
       <Card title="Agendamento">
         <div className="flex flex-col gap-4">
-          <Checkbox checked={d.schedulerEnabled} onChange={(e) => set('schedulerEnabled', e.target.checked)} label="Rodar sozinho no horário abaixo" hint={d.schedulerEnabled ? 'O rotator roda no horário escolhido, sem ninguém precisar clicar.' : 'Desligado: ele só roda quando alguém clica em “Executar agora”, na aba rotator.'} />
+          <Checkbox checked={d.schedulerEnabled} onChange={(e) => set('schedulerEnabled', e.target.checked)} label="Rotacionar arquivos automaticamente" hint="Quando ativo, apaga os arquivos mais antigos de cada pasta no horário abaixo, seguindo a política de retenção." />
           <CronField
             value={d.cronSchedule}
             onChange={(v) => set('cronSchedule', v)}
             error={err('cronSchedule')}
-            extra={workersCron.length > 0 && <>{workersSchedule(workersCron)}</>}
           />
         </div>
       </Card>
 
       <Card title="Retenção">
         <div className="grid gap-4 sm:grid-cols-2">
-          <Field label="Guardar backups por (dias)" error={err('rotatePeriodDays')} hint="O que for mais velho que isso vai embora, mas o backup mais recente de cada pasta fica sempre, mesmo que seja antigo.">
+          <Field label="Guardar backups por (dias)" error={err('rotatePeriodDays')} hint="Backups mais velhos que isso são apagados na próxima rotação.">
             {(f) => <Input id={f.id} aria-describedby={f.describedBy} aria-invalid={f.invalid} type="number" inputMode="numeric" min={1} value={d.rotatePeriodDays} onChange={(e) => set('rotatePeriodDays', e.target.value)} />}
           </Field>
           <Field label="Pedidos ao Drive em paralelo" error={err('concurrency')} hint="Entre 1 e 20: mais deixa a limpeza rápida, mas o Drive pode começar a recusar.">
             {(f) => <Input id={f.id} aria-describedby={f.describedBy} aria-invalid={f.invalid} type="number" inputMode="numeric" min={1} max={20} value={d.concurrency} onChange={(e) => set('concurrency', e.target.value)} />}
           </Field>
+          <div className="sm:col-span-2">
+            <Checkbox
+              checked={d.keepLastFile}
+              onChange={(e) => set('keepLastFile', e.target.checked)}
+              label="Manter ao menos um arquivo"
+              hint={d.keepLastFile ? 'Mesmo que tudo na pasta já tenha passado do prazo, o backup mais recente fica.' : 'Desmarcado, uma pasta em que tudo passou do prazo fica vazia depois da rotação.'}
+            />
+          </div>
         </div>
       </Card>
 
