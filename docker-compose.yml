@@ -55,6 +55,7 @@ services:
   worker:
     <<: *backend
     profiles: [scale]
+    volumes: [] # logs só no stdout (docker compose logs worker): vários processos no mesmo arquivo rotativo se atrapalham
     environment:
       APP_MODE: worker
       DATABASE_URL: postgresql://upload:${POSTGRES_PASSWORD:-upload}@db:5432/upload

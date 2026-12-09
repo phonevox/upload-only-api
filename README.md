@@ -19,6 +19,21 @@ docker compose up -d --build
 
 Painel em `http://localhost:8080`, API em `http://localhost:3000`. Portas: `PANEL_PORT` e `API_PORT`. Senha do Postgres: `POSTGRES_PASSWORD`.
 
+### Migrando do deploy antigo (SQLite) — faça antes de liberar os scripts
+
+O banco agora é PostgreSQL e nasce vazio (só com o `root`). Sem migrar, **todo token de script de upload para de funcionar**.
+
+1. Mantenha o **mesmo `JWT_SECRET`** do deploy antigo, senão os tokens copiados não validam.
+2. Desligue o container antigo. O arquivo fica em `<repo>/db.sqlite/db.sqlite` (o compose antigo montava a pasta `./db.sqlite`).
+3. Suba o novo (`docker compose up -d --build`) e copie os usuários:
+
+```sh
+docker compose cp ./db.sqlite/db.sqlite backend:/tmp/old.sqlite
+docker compose exec backend node src/scripts/migrate-sqlite-users.js /tmp/old.sqlite
+```
+
+Copia senha, token, papel, email e pasta raiz. Pode rodar de novo sem duplicar. O `root` antigo substitui o criado no boot. Na primeira subida, use `docker compose up -d --build --remove-orphans` para remover o serviço antigo `app`.
+
 **Mais workers na mesma máquina:** `docker compose --profile scale up -d --scale worker=3`.
 
 **Worker em outra máquina:** mesma imagem do backend, só com o worker:
