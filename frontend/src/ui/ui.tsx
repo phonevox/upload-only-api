@@ -129,6 +129,34 @@ export function Help({ id, text }: { id?: string; text: string }) {
   )
 }
 
+/**
+ * Balão que segue o mouse sobre uma área (mesmo visual do [?]). Sem `text`, não faz nada.
+ * Serve para explicar por que uma área está travada: controles desativados não disparam eventos,
+ * então quem usa deixa a área com pointer-events-none e o balão escuta no invólucro.
+ */
+export function HoverTip({ text, children, className }: { text?: string; children: ReactNode; className?: string }) {
+  const tip = useRef<HTMLSpanElement>(null)
+  const move = (e: React.MouseEvent) => {
+    const t = tip.current
+    if (!t || !text) return
+    if (!t.matches(':popover-open')) t.showPopover()
+    const below = e.clientY + 18 + t.offsetHeight <= window.innerHeight
+    t.style.top = `${below ? e.clientY + 18 : e.clientY - 10 - t.offsetHeight}px`
+    t.style.left = `${Math.min(Math.max(8, e.clientX + 12), window.innerWidth - t.offsetWidth - 8)}px`
+  }
+  const hide = () => { if (tip.current?.matches(':popover-open')) tip.current.hidePopover() }
+  return (
+    <div className={className} onMouseMove={move} onMouseLeave={hide}>
+      {children}
+      {text && (
+        <span ref={tip} role="tooltip" popover="manual" className="pointer-events-none fixed m-0 w-max max-w-72 border-0 bg-ink px-2.5 py-1.5 text-xs text-bg">
+          {text}
+        </span>
+      )}
+    </div>
+  )
+}
+
 // ---------- Selo ----------
 type Tone = 'neutral' | 'accent' | 'success' | 'warning' | 'danger'
 const TONES: Record<Tone, string> = {

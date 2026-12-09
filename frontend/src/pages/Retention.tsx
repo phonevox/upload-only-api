@@ -4,7 +4,7 @@ import { useState, type FormEvent } from 'react'
 import { flushSync } from 'react-dom'
 import { api, ApiError, errorText, type RotatorConfig, type RotatorStatus } from '../api'
 import { useResource } from '../useResource'
-import { Alert, Button, Card, Checkbox, ErrorState, Field, Help, Input, PageHeader, PullToRefresh, RefreshButton, Skeleton, useToast } from '../ui/ui'
+import { Alert, Button, Card, Checkbox, ErrorState, Field, Help, HoverTip, Input, PageHeader, PullToRefresh, RefreshButton, Skeleton, useToast } from '../ui/ui'
 import { CronField } from './CronField'
 
 const DRIVE_ID = /^[\w-]{10,}$/
@@ -126,7 +126,7 @@ function ConfigForm({ saved, onSaved }: { saved: RotatorConfig; onSaved: (c: Rot
       <Card title="Onde ficam os backups">
         <div className="flex flex-col gap-4">
           <div className="grid gap-4 sm:grid-cols-2">
-            <Field label="Pasta de clientes (ID no Drive)" error={err('clientsFolderId')} help="Cada subpasta dela é uma empresa. Pode ficar vazia se você usar só outras pastas; sem nenhuma pasta, o resto fica travado.">
+            <Field label="Pasta de clientes (ID no Drive)" error={err('clientsFolderId')} help="Cada subpasta dela é uma empresa.">
               {(f) => <Input id={f.id} aria-describedby={f.describedBy} aria-invalid={f.invalid} value={d.clientsFolderId} onChange={(e) => set('clientsFolderId', e.target.value)} className="font-mono" spellCheck={false} autoComplete="off" />}
             </Field>
             <Field label="Pasta de backup dentro de cada empresa" error={err('configurationFolderName')} help="O nome exato, com as mesmas maiúsculas e minúsculas do Drive.">
@@ -168,7 +168,9 @@ function ConfigForm({ saved, onSaved }: { saved: RotatorConfig; onSaved: (c: Rot
       </Card>
 
       {/* sem nenhuma pasta não há o que rotacionar: o resto fica travado (os valores salvos continuam) */}
-      <fieldset disabled={noTargets} title={noTargets ? 'Informe ao menos uma pasta acima.' : undefined} className="flex min-w-0 flex-col gap-8 disabled:opacity-50">
+      <HoverTip text={noTargets ? 'Nada para rotacionar ainda. Configure a pasta de clientes ou adicione as pastas que devem ser rotacionadas.' : undefined}>
+      {noTargets && <p className="sr-only">Configure a pasta de clientes ou adicione as pastas que devem ser rotacionadas para liberar o resto.</p>}
+      <fieldset disabled={noTargets} className="flex min-w-0 flex-col gap-8 disabled:pointer-events-none disabled:opacity-50">
       {/* 2. quanto tempo */}
       <Card title="Retenção">
         <div className="flex flex-col gap-4">
@@ -211,6 +213,7 @@ function ConfigForm({ saved, onSaved }: { saved: RotatorConfig; onSaved: (c: Rot
       </details>
 
       </fieldset>
+      </HoverTip>
 
       {/* barra de alterações pendentes */}
       {dirty && (
