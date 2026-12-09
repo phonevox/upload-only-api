@@ -83,6 +83,19 @@ Cada central de cliente pode ter uma conta de serviço própria, criada no paine
 
 Revogar bloqueia a central sem apagar a conta, e reativar devolve o mesmo token. As centrais configuradas antes disso, com conta de usuário, continuam funcionando como sempre.
 
+### Auditoria
+
+Tudo o que acontece fica registrado na tabela `AuditEvent` e aparece na aba `#/auditoria` do painel (só admin e superadmin):
+
+- **Pessoas:** contas criadas, editadas e apagadas.
+- **Logins:** os que deram certo e os que falharam.
+- **Centrais:** criadas, editadas, com token novo, revogadas, reativadas e apagadas.
+- **Retenção:** cada mudança, com o valor antes e depois.
+- **Rotator:** execuções pedidas e o resultado de cada uma.
+- **Uploads:** os que deram certo e os que falharam (token recusado, conta revogada, erro no Drive).
+
+O filtro "só falhas" é o jeito rápido de ver se algo saiu do normal. O registro nunca guarda senha nem token, não pode ser editado pela API e o worker apaga sozinho o que passa de 180 dias. Leitura pela API: `GET /v1/audit?category=&ok=&actor=&from=&to=&limit=&cursor=`.
+
 ### Painel: aparência
 
 Cada usuário escolhe o tema em `#/aparencia`: modo (sistema, escuro ou claro), um preset ou as próprias cores pela regra 60-30-10 (fundo, secundária, destaque) e, no avançado, cada cor separada por tema. Fica salvo na conta (tabela `UserPreference`, rotas `PUT`/`DELETE /v1/users/me/appearance`), então vale em qualquer navegador. Quem nunca escolheu usa o preset padrão, lima + violeta.
