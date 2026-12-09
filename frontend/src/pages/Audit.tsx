@@ -62,7 +62,6 @@ export function AuditPage() {
     <PullToRefresh onRefresh={reload}>
       <PageHeader
         title="auditoria"
-        description="Tudo o que acontece no sistema, do mais novo ao mais antigo. Os registros ficam 180 dias."
         actions={<RefreshButton onClick={() => void reload()} pending={first.loading} />}
         below={
           <div className="flex flex-col gap-3">
