@@ -58,12 +58,11 @@ function Summary({ s, c }: { s: RotatorStatus; c: RotatorConfig | undefined }) {
           <Row k="última execução">
             {s.lastRun ? (
               <span className="inline-flex flex-wrap items-center gap-2">
-                {/* status, quando, resultado e por último o link, como nas outras linhas */}
+                {/* status, quando (link, azul) e resultado */}
                 <StatusBadge status={s.lastRun.status} />
-                <span title={formatDateTime(s.lastRun.queuedAt)}>{formatRelative(s.lastRun.queuedAt)}</span>
+                <a className={link} href={href(`/runs/${s.lastRun.id}`)} title={formatDateTime(s.lastRun.queuedAt)}>{formatRelative(s.lastRun.queuedAt)}</a>
                 {lastRunText(s.lastRun) && <span className="text-muted">· {lastRunText(s.lastRun)}</span>}
                 {s.lastRun.failureCount > 0 && <span className="text-danger">· {plural(s.lastRun.failureCount, 'falha', 'falhas')}</span>}
-                <a className={link} href={href(`/runs/${s.lastRun.id}`)}>ver →</a>
               </span>
             ) : (
               <span className="text-muted">nenhuma ainda</span>

@@ -150,8 +150,7 @@ function StatusPanel({ s }: { s: RotatorStatus }) {
                 <td>
                   <span className="inline-flex flex-wrap items-center gap-2">
                     <StatusBadge status={s.lastRun.status} />
-                    <span>{formatDateTime(s.lastRun.finishedAt ?? s.lastRun.queuedAt)}</span>
-                    <a className={link} href={href(`/runs/${s.lastRun.id}`)}>ver →</a>
+                    <a className={link} href={href(`/runs/${s.lastRun.id}`)}>{formatDateTime(s.lastRun.finishedAt ?? s.lastRun.queuedAt)}</a>
                   </span>
                 </td>
               </tr>
