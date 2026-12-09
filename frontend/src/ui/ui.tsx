@@ -201,8 +201,14 @@ export function ErrorState({ error, onRetry }: { error: unknown; onRetry?: () =>
 }
 
 export function Alert({ tone = 'warning', children }: { tone?: 'warning' | 'danger' | 'accent'; children: ReactNode }) {
-  const mark = { warning: 'text-warning-ink', danger: 'text-danger', accent: 'text-link' }[tone]
-  return <div className="flex gap-2 bg-surface px-3 py-2.5 text-sm"><span aria-hidden="true" className={cx('font-bold', mark)}>!</span><div className="min-w-0">{children}</div></div>
+  // mesmo visual dos avisos do index e dos toasts: fundo tingido do tom, contorno à esquerda
+  const t = { warning: 'text-warning-ink [--t:var(--color-warning)]', danger: 'text-danger [--t:var(--color-danger)]', accent: 'text-link [--t:var(--color-link)]' }[tone]
+  return (
+    <div className={cx('flex gap-3 border-l-2 border-[var(--t)] bg-[color-mix(in_oklab,var(--t)_14%,var(--color-bg))] px-3.5 py-2.5 text-sm', t)}>
+      <b aria-hidden="true">!</b>
+      <div className="min-w-0 text-ink">{children}</div>
+    </div>
+  )
 }
 
 // ---------- Avisos (toasts) ----------

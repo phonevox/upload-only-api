@@ -121,7 +121,7 @@ export function HomePage() {
       {warn.length > 0 && (
         <section aria-label="Precisa de atenção" className="flex flex-col gap-1">
           {warn.map((w) => (
-            <a key={w.path} href={href(w.path)} className="group flex items-baseline gap-3 bg-[color-mix(in_oklab,var(--color-warning)_14%,var(--color-bg))] px-3.5 py-2.5 text-warning-ink hover:bg-hover hover:text-hover-ink">
+            <a key={w.path} href={href(w.path)} className="group flex items-baseline gap-3 border-l-2 border-warning bg-[color-mix(in_oklab,var(--color-warning)_14%,var(--color-bg))] px-3.5 py-2.5 text-warning-ink hover:bg-hover hover:text-hover-ink">
               <b aria-hidden="true">!</b>
               <span className="flex-1">{w.text}</span>
               <span className="group-hover:underline">ver →</span>
