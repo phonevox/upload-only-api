@@ -3,8 +3,9 @@ server {
     listen 80;
     root /usr/share/nginx/html;
 
-    # o painel e a API na mesma origem: sem CORS. Uploads grandes também passam por aqui.
-    client_max_body_size 500m;
+    # o painel e a API na mesma origem: sem CORS. Os backups das centrais também passam por aqui:
+    # sem limite de tamanho (a API antiga não tinha nginx na frente, então não tinha limite).
+    client_max_body_size 0;
 
     location /v1/ {
         proxy_pass ${API_UPSTREAM};
@@ -12,7 +13,9 @@ server {
         proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
         proxy_set_header X-Forwarded-Proto $scheme;
         proxy_request_buffering off;
-        proxy_read_timeout 300s;
+        # a API só responde depois de mandar o arquivo ao Drive: gravações grandes demoram
+        proxy_read_timeout 3600s;
+        proxy_send_timeout 3600s;
     }
 
     location /assets/ {

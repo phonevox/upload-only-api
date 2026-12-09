@@ -137,6 +137,16 @@ describe("POST /v1/upload", () => {
     expect(uploadedFiles()).toEqual([]);
   });
 
+  it("aceita backup grande (5 MB): o limite padrão do multipart é 1 MB", async () => {
+    const res = await inject(
+      buildMultipart([
+        { type: "field", name: "path", value: "/reports" },
+        { type: "file", name: "file", filename: "big.tar.gz", value: Buffer.alloc(5 * 1024 * 1024, 7) },
+      ])
+    );
+    expect(res.statusCode).toBe(200);
+  });
+
   it("sanitizes path-traversal filenames (item 1)", async () => {
     const res = await inject(
       buildMultipart([
