@@ -40,6 +40,24 @@ model ServiceAccount {
   revokedAt   DateTime?
 }
 
+// Registro de auditoria: tudo o que acontece (pessoas, centrais, retenção, rotator, uploads, logins).
+// Nunca guarda segredo. O worker apaga o que passa de 180 dias.
+model AuditEvent {
+  id        Int      @id @default(autoincrement())
+  at        DateTime @default(now())
+  actorType String // user | service | system
+  actor     String?
+  action    String
+  target    String?
+  ok        Boolean
+  ip        String?
+  details   Json?
+
+  @@index([at])
+  @@index([ok])
+  @@index([action, at])
+}
+
 // Preferências do painel por usuário (1:1). appearance: JSON validado em appearanceSchema (v1).
 model UserPreference {
   userId     Int      @id
