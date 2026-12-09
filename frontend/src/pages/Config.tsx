@@ -4,6 +4,8 @@ import { api, ApiError, errorText, type RotatorConfig, type RotatorStatus } from
 import { useResource } from '../useResource'
 import { Alert, Button, Card, Checkbox, ErrorState, Field, Input, PageHeader, PullToRefresh, RefreshButton, Skeleton, useToast } from '../ui/ui'
 import { IconPlus, IconTrash } from '../ui/icons'
+import { describeCron } from '../cron'
+import { CronField } from './CronField'
 
 const DRIVE_ID = /^[\w-]{10,}$/
 
@@ -106,13 +108,12 @@ function ConfigForm({ saved, status, onSaved }: { saved: RotatorConfig; status?:
       <Card title="Agendamento">
         <div className="flex flex-col gap-4">
           <Checkbox checked={d.schedulerEnabled} onChange={(e) => set('schedulerEnabled', e.target.checked)} label="Executar automaticamente" hint="Desligado, só roda pelo botão “Executar agora”." />
-          <Field
-            label="Horário (cron)"
+          <CronField
+            value={d.cronSchedule}
+            onChange={(v) => set('cronSchedule', v)}
             error={err('cronSchedule')}
-            hint={<>Formato cron, no fuso do worker. Ex.: <code className="font-mono">30 7 * * *</code> = todo dia às 07:30. {workersCron.length > 0 && <>Workers agora: <code className="font-mono">{workersCron.map((c) => c ?? 'desligado').join(', ')}</code>.</>}</>}
-          >
-            {(f) => <Input id={f.id} aria-describedby={f.describedBy} aria-invalid={f.invalid} value={d.cronSchedule} onChange={(e) => set('cronSchedule', e.target.value)} className="font-mono sm:max-w-xs" spellCheck={false} autoComplete="off" />}
-          </Field>
+            extra={workersCron.length > 0 && <>Workers agora: {workersCron.map((c) => (c ? describeCron(c) : 'desligado')).join(', ')}.</>}
+          />
         </div>
       </Card>
 
