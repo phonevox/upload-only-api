@@ -120,6 +120,8 @@ export interface RunSummary {
   requestedDryRun: boolean
   dryRun: boolean | null
   workerId: string | null
+  /** último sinal do worker durante a execução */
+  heartbeatAt?: string | null
   queuedAt: string
   startedAt: string | null
   finishedAt: string | null

@@ -1,3 +1,4 @@
+import { workerSilent } from '../runStale'
 import { useMemo, useState } from 'react'
 import type { FolderSummary, RunDetail } from '../api'
 import { formatDateTime, formatDuration, plural } from '../format'
@@ -56,6 +57,7 @@ export function RunPage({ id }: { id: string }) {
 
       {r.error && <div className="mb-5"><Alert tone="danger"><b>Erro:</b> <span className="[overflow-wrap:anywhere]">{r.error}</span></Alert></div>}
       {r.status === 'queued' && <Empty title="Aguardando um worker">A execução começa assim que um worker livre pegar da fila.</Empty>}
+      {workerSilent(r) && <div className="mb-5"><Alert>O worker não está respondendo.</Alert></div>}
       {r.status === 'running' && <Empty title="Executando…">O resultado aparece aqui quando terminar, sem precisar recarregar.</Empty>}
       {r.result && <Result r={r} />}
     </PullToRefresh>

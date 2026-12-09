@@ -9,7 +9,7 @@ const WORKER_ONLINE_MS = 30_000
 // colunas de resumo (sem o JSON pesado)
 const SUMMARY = {
     id: true, source: true, status: true, requestedDryRun: true, dryRun: true, workerId: true,
-    queuedAt: true, startedAt: true, finishedAt: true,
+    queuedAt: true, startedAt: true, finishedAt: true, heartbeatAt: true,
     rotables: true, expiredCount: true, deletedCount: true, anchoredCount: true, failureCount: true, error: true,
 }
 
