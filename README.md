@@ -83,6 +83,30 @@ Content-Type: application/json
 
 ---
 
+## Rotator de backups
+
+Roda dentro da API (antigo `pbackup-file-rotator`). Num horário agendado, percorre `<pasta de clientes>/<empresa>/configuration` e as pastas manuais. Apaga **permanentemente** os backups com mais de N dias e avisa no Discord quando algo foge do esperado. Se todos os arquivos de uma pasta venceram, o mais novo fica preservado (ancorado).
+
+- **`ROTATOR_DRY_RUN`** (env, padrão `true`): enquanto não for `false`, nada é apagado. A API não consegue mudar isso.
+- O resto da config fica no banco e é editado pela API. Na primeira vez, ela nasce de `ROTATOR_CLIENTS_FOLDER_ID` e `ROTATOR_MANUAL_ROTATE`.
+- Credencial do Drive: usa a mesma OAuth do upload (precisa do escopo `drive` completo) ou uma service account via `ROTATOR_GOOGLE_SERVICE_ACCOUNT_FILE`/`_JSON`.
+- **Nunca rode junto** com o container antigo do `pbackup-file-rotator` nem com o workflow n8n.
+
+Rotas (admin/superadmin):
+
+| Rota | Descrição |
+|---|---|
+| `GET /v1/rotator/config` | config atual |
+| `PATCH /v1/rotator/config` | altera `schedulerEnabled`, `cronSchedule`, `rotatePeriodDays`, `clientsFolderId`, `configurationFolderName`, `manualRotate` (`[{id,name}]`), `concurrency`. Reagenda na hora |
+| `GET /v1/rotator/status` | dry-run mestre, agendamento, execução em andamento e resumo da última |
+| `POST /v1/rotator/runs[?dryRun=true]` | dispara uma execução (202; 409 se já houver uma rodando) |
+| `GET /v1/rotator/runs[?limit=20&offset=0]` | histórico (resumo), mais recentes primeiro |
+| `GET /v1/rotator/runs/:id` | execução completa (pastas, arquivos vencidos, falhas); `:id` pode ser `last` |
+
+O histórico fica no banco (`RotatorRun`). Execuções que estavam rodando quando o processo caiu viram `interrupted` no próximo boot.
+
+---
+
 ## Variáveis de ambiente (.env)
 
 Consulte o arquivo `.env.example`.
