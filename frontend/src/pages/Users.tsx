@@ -107,8 +107,10 @@ function UserRow({ user: u, isMe, locked, actions, onEdit, onLongPress }: { user
         className="flex min-w-0 flex-1 flex-col gap-1 px-4 py-3 text-left select-none [-webkit-touch-callout:none] disabled:cursor-default sm:flex-row sm:items-center sm:gap-4"
       >
         <span className="flex min-w-0 items-center gap-2 sm:w-56 sm:flex-none">
+          {/* ">" marca a sua conta; a coluna existe em todas as linhas para os nomes ficarem alinhados */}
+          <span aria-hidden="true" className="w-2 shrink-0 font-bold text-link">{isMe ? '>' : ''}</span>
           <span className="truncate font-bold" title={u.username}>{u.username}</span>
-          {isMe && <span className="ml-1 bg-hover px-1.5 text-xs font-bold text-hover-ink">você</span>}
+          {isMe && <span className="sr-only">(você)</span>}
         </span>
         <span className="flex min-w-0 flex-1 flex-wrap items-center gap-x-4 gap-y-1 text-sm text-muted">
           <span className="flex items-center gap-1.5"><IconShield className="size-3.5" aria-label="Papel" /><Badge tone={ROLE_TONE[u.role]}>{ROLE_LABEL[u.role]}</Badge></span>
