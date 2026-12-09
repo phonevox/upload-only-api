@@ -29,7 +29,7 @@ export function RunRow({ run }: { run: RunSummary }) {
   return (
     // linha inteira clicável: o link "ver" se estica por cima da linha (after:absolute inset-0)
     <tr className="relative cursor-pointer">
-      <td className="whitespace-nowrap"><span className="flex gap-2"><StatusBadge status={run.status} /><DryRunBadge run={run} /></span></td>
+      <td className="whitespace-nowrap"><span className="flex gap-2"><DryRunBadge run={run} /><StatusBadge status={run.status} /></span></td>
       <td className="whitespace-nowrap" title={formatDateTime(run.queuedAt)}>{formatRelative(run.queuedAt)}</td>
       <td className="text-muted">{sourceLabel(run.source).toLowerCase()}</td>
       <td className="text-right whitespace-nowrap">
