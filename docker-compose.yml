@@ -49,6 +49,8 @@ services:
     environment:
       APP_MODE: all
       FASTIFY_PORT: 3000
+      # IP real do cliente na auditoria: confia no X-Forwarded-For do nginx do painel (rede privada)
+      TRUST_PROXY: ${TRUST_PROXY:-uniquelocal}
       DATABASE_URL: postgresql://upload:${POSTGRES_PASSWORD:-upload}@db:5432/upload
     # sem porta publicada: tudo entra pelo painel (frontend), que aplica o PANEL_ALLOWED_IPS.
     # Publicar a 3000 abriria a API inteira sem essa restrição. Para acesso direto local:
