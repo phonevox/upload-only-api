@@ -13,6 +13,9 @@ import { ActionChip, who } from './Audit'
 
 const link = 'link'
 
+/** Separador entre as partes de uma linha (status // resultado // quando). */
+const Sep = () => <span aria-hidden="true" className="text-muted/60">//</span>
+
 const Row = ({ k, children }: { k: string; children: ReactNode }) => (
   <tr>
     <td className="w-48 text-muted">{k}</td>
@@ -59,9 +62,11 @@ function Summary({ s, c }: { s: RotatorStatus; c: RotatorConfig | undefined }) {
             {s.lastRun ? (
               <span className="inline-flex flex-wrap items-baseline gap-2">
                 {/* status, resultado e, à direita, quando (link) */}
-                <span className="mr-2"><StatusBadge status={s.lastRun.status} /></span>
+                <StatusBadge status={s.lastRun.status} />
+                {lastRunText(s.lastRun) && <Sep />}
                 {lastRunText(s.lastRun) && <span className="text-muted">{lastRunText(s.lastRun)}</span>}
                 {s.lastRun.failureCount > 0 && <span className="text-danger">· {plural(s.lastRun.failureCount, 'falha', 'falhas')}</span>}
+                <Sep />
                 <a className={link} href={href(`/runs/${s.lastRun.id}`)} title={formatDateTime(s.lastRun.queuedAt)}>{formatRelative(s.lastRun.queuedAt)}</a>
               </span>
             ) : (
