@@ -57,7 +57,7 @@ function Summary({ s, c }: { s: RotatorStatus; c: RotatorConfig | undefined }) {
           </Row>
           <Row k="última execução">
             {s.lastRun ? (
-              <span className="inline-flex flex-wrap items-center gap-2">
+              <span className="inline-flex flex-wrap items-baseline gap-2">
                 {/* status, resultado e, à direita, quando (link) */}
                 <StatusBadge status={s.lastRun.status} />
                 {lastRunText(s.lastRun) && <span className="text-muted">{lastRunText(s.lastRun)}</span>}
