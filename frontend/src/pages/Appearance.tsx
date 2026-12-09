@@ -64,7 +64,7 @@ function ColorInput({ label, value, onChange }: { label: string; value: string; 
 }
 
 const Section = ({ title, children }: { title: string; children: ReactNode }) => (
-  <section className="mt-7 first:mt-0">
+  <section>
     <h2 className="mb-2 text-sm font-bold"><span className="text-link">##</span> {title}</h2>
     {children}
   </section>
@@ -132,6 +132,7 @@ export function AppearancePage() {
     <>
       <PageHeader title="aparência" description="Suas cores no painel, salvas na sua conta. Tudo que você muda aqui aparece na hora; só fica se salvar." />
 
+      <div className="flex flex-col gap-8">
       <Section title="modo">
         <Tabs label="Modo do tema" value={draft.mode} options={MODES} onChange={(mode) => update({ mode })} />
       </Section>
@@ -207,6 +208,8 @@ export function AppearancePage() {
           </div>
         </details>
       </Section>
+
+      </div>
 
       <div className="sticky bottom-0 z-20 -mx-4 mt-8 flex flex-wrap items-center justify-between gap-2 bg-nav px-4 py-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] sm:mx-0">
         <Button variant="secondary" onClick={() => setConfirmReset(true)} disabled={pending}>restaurar padrão</Button>

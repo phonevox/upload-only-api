@@ -89,10 +89,11 @@ export function deriveTokens(base: Base, scheme: Scheme): Tokens {
   const st = STATUS[contrast(bg, '#000000') < contrast(bg, '#ffffff') ? 'dark' : 'light']
   return {
     bg,
-    surface: mix(bg, c30, 0.08),
-    'surface-2': mix(bg, ink, 0.05),
-    'row-hover': mix(bg, c30, 0.18),
-    nav: mix(bg, c30, 0.24),
+    // superfícies neutras (só cinza do próprio fundo): a cor 30 fica para o hover
+    surface: mix(bg, ink, 0.04),
+    'surface-2': mix(bg, ink, 0.075),
+    'row-hover': mix(bg, c30, 0.14),
+    nav: mix(bg, ink, 0.04),
     line: mix(bg, ink, 0.18),
     ink,
     muted: legibleOn(mix(ink, bg, 0.36), bg, ink),

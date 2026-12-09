@@ -100,7 +100,7 @@ function ConfigForm({ saved, status, onSaved }: { saved: RotatorConfig; status?:
   const workersCron = [...new Set(status?.workers.map((w) => w.cronSchedule) ?? [])]
 
   return (
-    <form onSubmit={submit} noValidate className="flex flex-col gap-5">
+    <form onSubmit={submit} noValidate className="flex flex-col gap-8">
       {formError && <Alert tone="danger"><span role="alert">{formError}</span></Alert>}
 
       <Card title="Agendamento">

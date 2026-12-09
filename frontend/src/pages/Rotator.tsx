@@ -41,7 +41,7 @@ export function RotatorPage() {
 
       {status.loading ? <Skeleton rows={2} /> : status.error ? <ErrorState error={status.error} onRetry={() => void status.reload()} /> : status.data && <StatusPanel s={status.data} />}
 
-      <Card title="Histórico" className="mt-5">
+      <Card title="Histórico" className="mt-8">
         <div>
           {runs.loading && !runs.data ? (
             <Skeleton />

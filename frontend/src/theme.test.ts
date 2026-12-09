@@ -18,6 +18,11 @@ describe('deriveTokens', () => {
     expect(illegible(deriveTokens(weird, 'light'))).toEqual([])
     expect(illegible(deriveTokens({ bgDark: '#121314', bgLight: '#ffffff', c30: '#ffff00', c10: '#c3f26b' }, 'light'))).toEqual([])
   })
+  it('fundo, faixas e barra de abas são neutros: a cor 30 só aparece no hover', () => {
+    const a = deriveTokens({ ...PRESETS[0].base, c30: '#ff00ff' }, 'dark')
+    const b = deriveTokens({ ...PRESETS[0].base, c30: '#00ffff' }, 'dark')
+    for (const k of ['bg', 'surface', 'surface-2', 'nav', 'line', 'muted'] as const) expect(a[k], k).toBe(b[k])
+  })
   it('accent e hover são exatamente as cores 10 e 30', () => {
     const t = deriveTokens(PRESETS[0].base, 'light')
     expect(t.accent).toBe('#c3f26b')

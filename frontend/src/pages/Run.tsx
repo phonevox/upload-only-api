@@ -42,7 +42,7 @@ export function RunPage({ id }: { id: string }) {
         below={<div className="flex flex-wrap gap-2"><StatusBadge status={r.status} /><DryRunBadge run={r} /></div>}
       />
 
-      <div className="mb-6 overflow-x-auto">
+      <div className="mb-8 overflow-x-auto">
         <table className="zebra">
           <tbody>
             <Item label="enfileirada">{formatDateTime(r.queuedAt)}</Item>
@@ -83,7 +83,7 @@ function Result({ r }: { r: RunDetail }) {
   const expiredByFolder = useMemo(() => Map.groupBy(res.expired, (e) => e.folder), [res.expired])
 
   return (
-    <div className="flex flex-col gap-5">
+    <div className="flex flex-col gap-8">
       {res.failures.length > 0 && (
         <Card title={`Falhas (${res.failures.length})`}>
           <ul className="flex flex-col gap-2 text-sm">

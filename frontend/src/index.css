@@ -7,10 +7,10 @@
 */
 @theme {
   --color-bg: var(--t-bg, light-dark(#f3f1ec, #121314));
-  --color-surface: var(--t-surface, light-dark(#eeebee, #1f1f27));
-  --color-surface-2: var(--t-surface-2, light-dark(#e8e6e1, #1d1e1f));
-  --color-row-hover: var(--t-row-hover, light-dark(#e8e3ef, #302d3e));
-  --color-nav: var(--t-nav, light-dark(#e5dff1, #3a364c));
+  --color-surface: var(--t-surface, light-dark(#eae8e3, #1b1c1d));
+  --color-surface-2: var(--t-surface-2, light-dark(#e2e0dc, #232424));
+  --color-row-hover: var(--t-row-hover, light-dark(#ebe6ef, #292735));
+  --color-nav: var(--t-nav, light-dark(#eae8e3, #1b1c1d));
   --color-line: var(--t-line, light-dark(#cbc9c5, #3b3b3b));
   --color-ink: var(--t-ink, light-dark(#141414, #f4f2ee));
   --color-muted: var(--t-muted, light-dark(#646462, #a3a2a0));
@@ -27,7 +27,7 @@
   --font-sans: var(--font-mono);
 }
 
-:root { color-scheme: light dark; }
+:root { color-scheme: light dark; scrollbar-gutter: stable; }
 html, body { overscroll-behavior-y: contain; } /* bloqueia o pull-to-refresh nativo; o nosso substitui */
 body { @apply bg-bg text-ink font-mono text-sm antialiased; }
 :focus-visible { outline: 2px solid var(--color-accent); outline-offset: 2px; }

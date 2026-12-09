@@ -367,7 +367,7 @@ export function PullToRefresh({ onRefresh, children }: { onRefresh: () => Promis
 /** Cabeçalho de página: título + ações em cima; no celular, o que vier em `below` (busca) ganha linha própria. */
 export function PageHeader({ title, description, actions, below }: { title: string; description?: ReactNode; actions?: ReactNode; below?: ReactNode }) {
   return (
-    <div className="mb-5 flex flex-col gap-3">
+    <div className="mb-8 flex flex-col gap-3">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div className="min-w-0">
           <h1 className="text-sm font-bold lowercase"><span className="text-link">##</span> {title}</h1>
@@ -381,7 +381,7 @@ export function PageHeader({ title, description, actions, below }: { title: stri
 }
 
 export const Card = ({ title, actions, children, className }: { title?: string; actions?: ReactNode; children: ReactNode; className?: string }) => (
-  <section className={cx('mt-7 first:mt-0', className)}>
+  <section className={className}>
     {title && (
       <header className="mb-2 flex items-center justify-between gap-3">
         <h2 className="text-sm font-bold lowercase"><span className="text-link">##</span> {title}</h2>
