@@ -104,7 +104,7 @@ function ConfigForm({ saved, onSaved }: { saved: RotatorConfig; onSaved: (c: Rot
     setPending(true)
     try {
       onSaved(await api<RotatorConfig>('/v1/rotator/config', { method: 'PATCH', json: patch }))
-      toast('Configuração salva; os workers pegam em alguns segundos.')
+      toast('Configurações salvas.')
     } catch (err) {
       if (err instanceof ApiError) setErrors(err.fields)
       setFormError(errorText(err))
