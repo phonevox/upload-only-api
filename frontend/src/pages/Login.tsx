@@ -1,7 +1,7 @@
 import { useState, type FormEvent } from 'react'
 import { useAuth } from '../auth'
 import { ApiError, errorText } from '../api'
-import { Alert, Button, Field, Input } from '../ui/ui'
+import { Button, Field, Input } from '../ui/ui'
 
 export function LoginPage() {
   const { login } = useAuth()
@@ -25,15 +25,12 @@ export function LoginPage() {
   return (
     <main className="flex min-h-dvh items-center justify-center p-4">
       <div className="flex w-full max-w-sm flex-col gap-6">
-        <div>
-          <p className="text-[34px] leading-none font-bold">uoe<span className="text-link">/</span>painel</p>
-          <p className="mt-1.5 text-muted">upload-only-api · drive · rotator de backups</p>
+        {/* mesmo cabeçalho do painel (título, régua, subtítulo), centralizado */}
+        <div className="text-center">
+          <h1 className="border-b border-line pb-2 text-[34px] leading-none font-bold">uoe<span className="text-link">/</span>painel</h1>
+          <p className="mt-2 text-xs text-muted">upload-only-api · drive · rotator de backups</p>
         </div>
         <form onSubmit={submit} className="flex flex-col gap-4">
-          <div>
-            <h1 className="text-sm font-bold"><span className="text-link">##</span> entrar</h1>
-            <p className="mt-1 text-sm text-muted">O painel é só para contas admin e superadmin.</p>
-          </div>
           <Field label="Usuário">
             {({ id }) => <Input id={id} name="username" autoComplete="username" autoCapitalize="none" spellCheck={false} required autoFocus />}
           </Field>
@@ -42,9 +39,6 @@ export function LoginPage() {
           </Field>
           {error && <p role="alert" className="text-sm text-danger">{error}</p>}
           <Button type="submit" variant="primary" pending={pending}>[entrar]</Button>
-          <Alert>
-            Cada login invalida o token anterior do mesmo usuário. Use uma conta só para o painel, nunca a de scripts de upload.
-          </Alert>
         </form>
       </div>
     </main>
