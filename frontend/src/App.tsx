@@ -48,7 +48,7 @@ export function App() {
   else if (route[0] === 'users') page = <UsersPage />
   else if (route[0] === 'aparencia') page = <AppearancePage />
   else if (route[0] === 'sobre') page = <AboutPage />
-  else page = <Empty title="Página não encontrada" action={<a className="text-link hover:bg-hover hover:text-hover-ink hover:underline" href={href('/')}>[ir para o início]</a>} />
+  else page = <Empty title="Página não encontrada" action={<a className="link" href={href('/')}>[ir para o início]</a>} />
 
   const mode = MODE_LABEL[active.mode]
   return (

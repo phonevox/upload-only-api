@@ -38,11 +38,19 @@ dialog::backdrop { background: rgb(0 0 0 / 0.55); }
   *, *::before, *::after { animation-duration: 0.01ms !important; transition-duration: 0.01ms !important; }
 }
 
-/* Tabela zebrada do visual flat mono: <table class="zebra">. Linhas com link inteiro ganham hover. */
+/* Link de texto: bloco de hover com folga dos lados (a margem negativa mantém o texto alinhado). */
+@utility link {
+  color: var(--color-link);
+  padding-inline: 0.3rem;
+  margin-inline: -0.3rem;
+  &:hover { background: var(--color-hover); color: var(--color-hover-ink); text-decoration: underline; }
+}
+
+/* Tabela zebrada do visual flat mono: <table class="zebra">. Só linha clicável inteira (cursor-pointer) ganha hover. */
 .zebra { width: 100%; border-collapse: collapse; }
 .zebra > tbody > tr:nth-child(odd) { background: var(--color-surface); }
 .zebra > tbody > tr:nth-child(even) { background: var(--color-surface-2); }
-.zebra > tbody > tr:hover { background: var(--color-row-hover); }
+.zebra > tbody > tr.cursor-pointer:hover { background: var(--color-row-hover); }
 .zebra > thead > tr { background: var(--color-nav); }
 .zebra th { text-align: left; font-weight: 700; padding: 6px 10px 6px 14px; color: var(--color-muted); white-space: nowrap; }
 .zebra td { padding: 10px 10px 10px 14px; vertical-align: baseline; }

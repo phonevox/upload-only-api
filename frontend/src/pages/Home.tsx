@@ -8,7 +8,7 @@ import { useInterval, useResource } from '../useResource'
 import { ErrorState, PageHeader, Skeleton } from '../ui/ui'
 import { StatusBadge } from './runs'
 
-const link = 'text-link hover:bg-hover hover:text-hover-ink hover:underline'
+const link = 'link'
 
 const SHORTCUTS: { path: string; label: string; what: string }[] = [
   { path: '/rotator', label: 'rotator', what: 'executar agora, status dos workers e histórico' },

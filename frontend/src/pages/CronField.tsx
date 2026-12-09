@@ -13,7 +13,7 @@ export function CronField({ value, onChange, error, extra }: { value: string; on
   const simple = parseCron(value)
   const [advanced, setAdvanced] = useState(() => !simple)
   const toggle = (
-    <button type="button" onClick={() => setAdvanced((a) => !a)} disabled={advanced && !simple} className="text-link hover:bg-hover hover:text-hover-ink hover:underline disabled:cursor-not-allowed disabled:opacity-50 disabled:hover:bg-transparent disabled:hover:text-link">
+    <button type="button" onClick={() => setAdvanced((a) => !a)} disabled={advanced && !simple} className="link disabled:cursor-not-allowed disabled:opacity-50 disabled:hover:bg-transparent disabled:hover:text-link">
       [{advanced ? 'voltar ao simples' : 'editar em cron'}]
     </button>
   )

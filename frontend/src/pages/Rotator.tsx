@@ -85,7 +85,7 @@ function StatusPanel({ s }: { s: RotatorStatus }) {
   const online = s.workers.length
   const realDelete = s.workers.filter((w) => !w.masterDryRun)
   const schedules = [...new Set(s.workers.map((w) => w.cronSchedule))]
-  const link = 'text-link hover:bg-hover hover:text-hover-ink hover:underline'
+  const link = 'link'
 
   return (
     <div className="flex flex-col gap-3">

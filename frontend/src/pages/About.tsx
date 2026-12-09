@@ -1,6 +1,6 @@
 import { PageHeader } from '../ui/ui'
 
-const link = 'text-link hover:bg-hover hover:text-hover-ink hover:underline'
+const link = 'link'
 
 export function AboutPage() {
   return (
