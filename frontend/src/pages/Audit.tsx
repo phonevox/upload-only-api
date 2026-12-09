@@ -1,9 +1,9 @@
-import { Fragment, useEffect, useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { api, errorText, type AuditEvent } from '../api'
-import { actionLabel, AUDIT_CATEGORIES, formatValue, splitDetails } from '../audit'
+import { actionLabel, actionTone, AUDIT_CATEGORIES, formatValue, splitDetails, type ActionTone } from '../audit'
 import { formatDateTime, formatRelative } from '../format'
 import { useResource } from '../useResource'
-import { Button, Checkbox, Empty, ErrorState, Input, PageHeader, PullToRefresh, RefreshButton, Segmented, Skeleton, useToast } from '../ui/ui'
+import { Button, Checkbox, cx, Dialog, Empty, ErrorState, Input, PageHeader, PullToRefresh, RefreshButton, Segmented, Skeleton, useToast } from '../ui/ui'
 
 type Page = { data: AuditEvent[]; nextCursor: number | null }
 
@@ -43,6 +43,7 @@ export function AuditPage() {
 
   const rows = [...(first.data?.data ?? []), ...more.flatMap((p) => p.data)]
   const next = more.length ? more[more.length - 1].nextCursor : first.data?.nextCursor
+  const opened = open === null ? null : rows.find((r) => r.id === open) ?? null
 
   async function loadMore() {
     if (!next) return
@@ -92,33 +93,20 @@ export function AuditPage() {
         <>
           <div className="overflow-x-auto">
             <table className="zebra">
-              <thead><tr><th>quando</th><th>quem</th><th>o que</th><th>alvo</th><th>resultado</th></tr></thead>
+              <thead><tr><th>quando</th><th>quem</th><th>o que</th><th>alvo</th><th>resultado</th><th><span className="sr-only">detalhes</span></th></tr></thead>
               <tbody>
                 {rows.map((e) => (
-                  <Fragment key={e.id}>
-                    <tr className="cursor-pointer" onClick={() => setOpen(open === e.id ? null : e.id)} aria-expanded={open === e.id}>
-                      <td className="whitespace-nowrap" title={formatDateTime(e.at)}>{formatRelative(e.at)}</td>
-                      <td className="whitespace-nowrap">{who(e)}</td>
-                      <td className="whitespace-nowrap">{actionLabel(e.action)}</td>
-                      <td className="max-w-72 truncate font-mono text-muted" title={e.target ?? undefined}>{e.target ?? '—'}</td>
-                      <td className="whitespace-nowrap">
-                        {e.ok ? <span className="text-success">ok</span> : <b className="text-danger">falhou</b>}
-                        {!e.ok && typeof e.details?.reason === 'string' && <span className="ml-2 text-muted">{e.details.reason}</span>}
-                      </td>
-                    </tr>
-                    {open === e.id && (
-                      <tr>
-                        <td colSpan={5}>
-                          <dl className="grid gap-x-4 gap-y-1 text-xs sm:grid-cols-[8rem_1fr]">
-                            <dt className="text-muted">data</dt><dd>{formatDateTime(e.at)}</dd>
-                            <dt className="text-muted">ação</dt><dd className="font-mono">{e.action}</dd>
-                            {e.ip && <><dt className="text-muted">ip</dt><dd className="font-mono">{e.ip}</dd></>}
-                            <Details details={e.details} />
-                          </dl>
-                        </td>
-                      </tr>
-                    )}
-                  </Fragment>
+                  <tr key={e.id}>
+                    <td className="whitespace-nowrap" title={formatDateTime(e.at)}>{formatRelative(e.at)}</td>
+                    <td className="whitespace-nowrap">{who(e)}</td>
+                    <td className="whitespace-nowrap"><ActionChip action={e.action} /></td>
+                    <td className="max-w-72 truncate font-mono text-muted" title={e.target ?? undefined}>{e.target ?? '—'}</td>
+                    <td className="whitespace-nowrap">
+                      {e.ok ? <span className="text-success">ok</span> : <b className="text-danger">falhou</b>}
+                      {!e.ok && typeof e.details?.reason === 'string' && <span className="ml-2 text-muted">{e.details.reason}</span>}
+                    </td>
+                    <td className="w-px text-right"><button type="button" className="link" onClick={() => setOpen(e.id)}>ver</button></td>
+                  </tr>
                 ))}
               </tbody>
             </table>
@@ -130,41 +118,53 @@ export function AuditPage() {
           )}
         </>
       )}
+      {opened && <EventDialog e={opened} onClose={() => setOpen(null)} />}
     </PullToRefresh>
   )
 }
 
-/** Mudanças como diff (− antes, + depois) e o resto como chave e valor. Fica dentro do <dl> da linha aberta. */
-function Details({ details }: { details: AuditEvent['details'] }) {
-  const { changes, rest } = splitDetails(details)
+const CHIP: Record<ActionTone, string> = {
+  success: '[--t:var(--color-success)] text-success',
+  info: '[--t:var(--color-link)] text-link',
+  danger: '[--t:var(--color-danger)] text-danger',
+  neutral: '[--t:var(--color-muted)] text-muted',
+}
+/** Ação como selo tingido: criar verde, editar azul, apagar vermelho. */
+const ActionChip = ({ action }: { action: string }) => (
+  <span className={cx('bg-[color-mix(in_oklab,var(--t)_16%,transparent)] px-1.5 py-0.5 text-xs font-bold', CHIP[actionTone(action)])}>{actionLabel(action)}</span>
+)
+
+function EventDialog({ e, onClose }: { e: AuditEvent; onClose: () => void }) {
+  const { changes, rest } = splitDetails(e.details)
+  const meta = [who(e), formatDateTime(e.at), e.ip, e.action].filter(Boolean).join(' · ')
   return (
-    <>
-      {changes.length > 0 && (
-        <>
-          <dt className="text-muted">mudou</dt>
-          <dd className="flex flex-col gap-2">
+    <Dialog open wide onClose={onClose} title={`${actionLabel(e.action)}${e.target ? ` · ${e.target}` : ''}`}>
+      <div className="flex flex-col gap-4 text-sm">
+        <p className="text-xs text-muted">{meta}{!e.ok && <b className="ml-2 text-danger">falhou</b>}</p>
+        {changes.length === 0 && rest.length === 0 ? (
+          <p className="text-muted">Sem detalhes.</p>
+        ) : (
+          <dl className="divide-y divide-line border border-line">
             {changes.map((c) => (
-              <div key={c.field} className="grid grid-cols-[minmax(6rem,auto)_1fr] gap-x-3 font-mono">
-                <span className="font-bold">{c.field}</span>
-                {c.note !== undefined ? (
-                  <span className="text-muted">{c.note}</span>
-                ) : (
-                  <span className="flex min-w-0 flex-col">
-                    <span className="break-all text-danger">− {formatValue(c.from)}</span>
-                    <span className="break-all text-success">+ {formatValue(c.to)}</span>
-                  </span>
-                )}
+              <div key={c.field} className="flex flex-wrap items-baseline justify-between gap-x-6 gap-y-1 px-3 py-2">
+                <dt className="text-muted">{c.field}</dt>
+                <dd className="min-w-0 text-right font-mono break-all">
+                  {c.note !== undefined ? <span className="text-link">{c.note}</span> : (
+                    <><s className="text-danger">{formatValue(c.from)}</s> <span aria-hidden="true" className="text-muted">→</span><span className="sr-only">para</span> <span className="text-success">{formatValue(c.to)}</span></>
+                  )}
+                </dd>
               </div>
             ))}
-          </dd>
-        </>
-      )}
-      {rest.map((d) => (
-        <Fragment key={d.key}>
-          <dt className="text-muted">{d.key}</dt>
-          <dd className="font-mono break-all">{formatValue(d.value)}</dd>
-        </Fragment>
-      ))}
-    </>
+            {rest.map((d) => (
+              <div key={d.key} className="flex flex-wrap items-baseline justify-between gap-x-6 gap-y-1 px-3 py-2">
+                <dt className="text-muted">{d.key}</dt>
+                <dd className="min-w-0 text-right font-mono break-all">{formatValue(d.value)}</dd>
+              </div>
+            ))}
+          </dl>
+        )}
+      </div>
+    </Dialog>
   )
 }
+

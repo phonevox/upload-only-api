@@ -42,3 +42,17 @@ describe('formatValue', () => {
     expect(formatValue(5)).toBe('5')
   })
 })
+
+import { actionTone } from './audit'
+
+describe('actionTone', () => {
+  it('criar verde, editar azul, apagar vermelho', () => {
+    expect(actionTone('user.create')).toBe('success')
+    expect(actionTone('service.restore')).toBe('success')
+    expect(actionTone('service.update')).toBe('info')
+    expect(actionTone('upload')).toBe('info')
+    expect(actionTone('user.delete')).toBe('danger')
+    expect(actionTone('service.revoke')).toBe('danger')
+    expect(actionTone('auth.session_expired')).toBe('neutral')
+  })
+})

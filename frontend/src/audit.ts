@@ -14,6 +14,18 @@ const LABELS: Record<string, string> = {
   'rotator.request': 'pediu execução',
   'rotator.run': 'execução do rotator',
   upload: 'enviou arquivo',
+  'auth.logout': 'saiu do painel',
+  'auth.session_expired': 'sessão expirou',
+}
+
+export type ActionTone = 'success' | 'info' | 'danger' | 'neutral'
+/** Cor do selo da ação: criar/reativar verde, apagar/revogar vermelho, o resto que muda algo azul. */
+export function actionTone(action: string): ActionTone {
+  const verb = action.split('.').pop() ?? action
+  if (verb === 'create' || verb === 'restore') return 'success'
+  if (verb === 'delete' || verb === 'revoke') return 'danger'
+  if (['update', 'token', 'request', 'run', 'login', 'upload'].includes(verb)) return 'info'
+  return 'neutral'
 }
 
 export const actionLabel = (action: string) => LABELS[action] ?? action
