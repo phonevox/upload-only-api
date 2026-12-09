@@ -17,7 +17,7 @@ cp backend/.env.example backend/.env   # preencha Google, JWT_SECRET, ROTATOR_*
 docker compose up -d --build
 ```
 
-Painel em `http://localhost:8080`, API em `http://localhost:3000`. Portas: `PANEL_PORT` e `API_PORT`. Senha do Postgres: `POSTGRES_PASSWORD`.
+Painel e API em `http://localhost:8080` (o nginx do painel repassa `/v1` para a API, que não publica porta própria). Porta: `PANEL_PORT`. Restrição de IP: `PANEL_ALLOWED_IPS` (o `/v1/upload` fica sempre aberto). Senha do Postgres: `POSTGRES_PASSWORD`.
 
 ### Migrando do deploy antigo (SQLite) — faça antes de liberar os scripts
 

@@ -39,8 +39,10 @@ services:
       APP_MODE: all
       FASTIFY_PORT: 3000
       DATABASE_URL: postgresql://upload:${POSTGRES_PASSWORD:-upload}@db:5432/upload
-    ports:
-      - "${API_PORT:-3000}:3000"
+    # sem porta publicada: tudo entra pelo painel (frontend), que aplica o PANEL_ALLOWED_IPS.
+    # Publicar a 3000 abriria a API inteira sem essa restrição. Para acesso direto local:
+    # ports:
+    #   - "127.0.0.1:${API_PORT:-3000}:3000"
     depends_on:
       db:
         condition: service_healthy
