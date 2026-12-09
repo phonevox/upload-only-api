@@ -4,6 +4,10 @@ import { tokenify, verifyToken } from "../../utils/jwt/index.js";
 import { prisma } from "../../prisma/client.js";
 import { publishEvent } from "../../utils/events/index.js";
 
+// só superadmin cria, promove, edita ou remove superadmin
+const forbidsSuperadmin = (actor, ...roles) => actor.role !== 'superadmin' && roles.includes('superadmin');
+const SUPERADMIN_ONLY = { error: "Only a superadmin can manage superadmin users." };
+
 export async function registerUser(req, res) {
     let validatedData;
 
@@ -21,6 +25,14 @@ export async function registerUser(req, res) {
     const root_path = validatedData.root_path;
     const email = validatedData.email ?? null;
     const role = validatedData.role ?? 'user';
+
+    if (forbidsSuperadmin(req.user, role)) {
+        return res.status(403).send(SUPERADMIN_ONLY);
+    }
+
+    if (await prisma.user.findUnique({ where: { username } })) {
+        return res.status(409).send({ error: "User already exists" });
+    }
 
     if (email) {
         const existingUser = await prisma.user.findUnique({ where: { email } });
@@ -68,12 +80,12 @@ export async function loginUser(req, res) {
 
     const user = await prisma.user.findUnique({ where: { username } });
     if (!user) {
-        return res.status(401).send({ error: "User not found" });
+        return res.status(401).send({ error: "Invalid credentials" });
     }
 
     const isValidPassword = await comparePassword(password, user.password);
     if (!isValidPassword) {
-        return res.status(401).send({ error: "Invalid password" });
+        return res.status(401).send({ error: "Invalid credentials" });
     }
 
     const token = await tokenify({ username, role: user.role });
@@ -111,6 +123,15 @@ export async function updateUser(req, res) {
     if (!existingUser) {
         return res.status(404).send({ error: "User not found." });
     }
+    if (forbidsSuperadmin(req.user, existingUser.role, role)) {
+        return res.status(403).send(SUPERADMIN_ONLY);
+    }
+    if (email) {
+        const owner = await prisma.user.findUnique({ where: { email } });
+        if (owner && owner.username !== username) {
+            return res.status(409).send({ error: "Email already in use" });
+        }
+    }
 
     const updateData = {};
     if (email !== undefined) updateData.email = email;
@@ -129,7 +150,6 @@ export async function updateUser(req, res) {
         email: updatedUser.email,
         role: updatedUser.role,
         root_path: updatedUser.root_path,
-        token: updatedUser.token,
     });
 }
 
@@ -149,6 +169,9 @@ export async function deleteUser(req, res) {
     const user = await prisma.user.findUnique({ where: { username } });
     if (!user) {
         return res.status(200).send({ message: "User does not exist." });
+    }
+    if (forbidsSuperadmin(req.user, user.role)) {
+        return res.status(403).send(SUPERADMIN_ONLY);
     }
 
     await prisma.user.delete({ where: { username } });

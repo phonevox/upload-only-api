@@ -1,5 +1,5 @@
 import { updateRotatorConfigSchema, listRotatorRunsSchema } from "../../schemas/v1/rotator.schema.js";
-import { getConfig, updateConfig, getManager, getStatus, listRuns, getRun } from "../../services/v1/rotator/index.js";
+import { getConfig, updateConfig, enqueueRun, getStatus, listRuns, getRun } from "../../services/v1/rotator/index.js";
 
 export async function getRotatorConfig(req, res) {
     return res.status(200).send(await getConfig());
@@ -18,14 +18,17 @@ export async function getRotatorStatus(req, res) {
     return res.status(200).send(await getStatus());
 }
 
-/** Dispara uma execução em segundo plano. `?dryRun=true` força simulação; nunca desliga o dry-run mestre. */
+/**
+ * Enfileira uma execução; um worker pega em seguida. `?dryRun=true` pede simulação.
+ * O dry-run efetivo é decidido pelo worker (ROTATOR_DRY_RUN dele) e aparece no registro da execução.
+ */
 export async function startRotatorRun(req, res) {
-    const outcome = getManager().start('http', req.query?.dryRun === 'true');
+    const outcome = await enqueueRun({ requestedDryRun: req.query?.dryRun === 'true' });
     if (!outcome.accepted) {
-        return res.status(409).send({ error: 'already_running', runId: outcome.runId });
+        return res.status(409).send({ error: 'already_pending', runId: outcome.runId, status: outcome.status });
     }
-    req.logger.info(`Rotator run ${outcome.runId} started by ${req.user.username} (dryRun=${outcome.dryRun})`);
-    return res.status(202).send({ runId: outcome.runId, dryRun: outcome.dryRun });
+    req.logger.info(`Rotator run ${outcome.runId} queued by ${req.user.username}`);
+    return res.status(202).send({ runId: outcome.runId, status: 'queued', workersOnline: outcome.workersOnline });
 }
 
 export async function listRotatorRuns(req, res) {

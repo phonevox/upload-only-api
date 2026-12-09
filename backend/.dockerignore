@@ -1,6 +1,7 @@
 node_modules
-*.sqlite
-*.db
-data
+.env
+logs
+uploads
+src/generated
 .pnpm-store
-src/prisma/db/*
+*.sqlite

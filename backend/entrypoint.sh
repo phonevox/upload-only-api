@@ -1,15 +1,13 @@
 #!/bin/sh
+set -e
 
-DB_PATH="/app/src/prisma/db/db.sqlite"  # Caminho dentro do container
-
-if [ ! -f "$DB_PATH" ]; then
-  echo "📦 Banco de dados não encontrado. Rodando seed inicial..."
+# Só a API sincroniza o schema e garante o usuário root (seed é idempotente).
+# Worker não mexe no schema: se subir antes, os ciclos falham e tentam de novo até as tabelas existirem.
+if [ "${APP_MODE:-all}" != "worker" ]; then
+  echo "Sincronizando schema e garantindo usuário root..."
   pnpm run seed
-else
-  echo "✅ Banco de dados já existe. Sincronizando schema..."
-  # aplica tabelas novas (ex.: RotatorConfig) em bancos já existentes
-  npx prisma db push --skip-generate
 fi
 
-echo "🚀 Iniciando aplicação..."
-exec pnpm start
+echo "Iniciando (APP_MODE=${APP_MODE:-all})..."
+# exec + node direto: SIGTERM chega no processo (encerramento limpo do worker)
+exec node app.js

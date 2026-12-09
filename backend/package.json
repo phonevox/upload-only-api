@@ -1,9 +1,9 @@
 {
   "type": "module",
   "scripts": {
-    "dev": "nodemon --legacy-watch ./app.js",
+    "dev": "node --watch ./app.js",
     "start": "node ./app.js",
-    "seed": "npx prisma db push && node ./src/scripts/seed.js",
+    "seed": "prisma db push --skip-generate && node ./src/scripts/seed.js",
     "test": "vitest run --reporter=verbose",
     "test:watch": "vitest"
   },

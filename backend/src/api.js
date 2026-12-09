@@ -1,0 +1,14 @@
+import fastify from './utils/config/index.js'
+import uploadRoutes from './routes/v1/upload.routes.js'
+import userRoutes from './routes/v1/users.routes.js'
+import rotatorRoutes from './routes/v1/rotator.routes.js'
+
+/** Sobe a API HTTP. Devolve a instância do Fastify (para close() no encerramento). */
+export async function startApi() {
+    fastify.get('/health', async () => ({ status: 'ok' }))
+    fastify.register(uploadRoutes, { prefix: '/v1' })
+    fastify.register(userRoutes, { prefix: '/v1' })
+    fastify.register(rotatorRoutes, { prefix: '/v1' })
+    await fastify.listen({ port: Number(process.env.FASTIFY_PORT) || 3000, host: '0.0.0.0' })
+    return fastify
+}

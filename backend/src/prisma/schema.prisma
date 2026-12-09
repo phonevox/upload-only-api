@@ -4,7 +4,7 @@ generator client {
 }
 
 datasource db {
-  provider = "sqlite"
+  provider = "postgresql"
   url      = env("DATABASE_URL")
 }
 
@@ -37,22 +37,44 @@ model RotatorConfig {
   concurrency             Int     @default(5)
 }
 
-// Histórico de execuções do rotator. Colunas de resumo para listar sem abrir o JSON de `result`.
+// Fila + histórico de execuções do rotator. A API enfileira (queued); um worker reivindica e executa.
 // ponytail: sem limpeza automática (~1 execução/dia); apague registros antigos se o banco crescer demais.
 model RotatorRun {
-  id           String    @id // runId (uuid)
-  source       String    // cron | http
-  status       String    // running | completed | failed | interrupted
-  dryRun       Boolean
-  startedAt    DateTime
-  finishedAt   DateTime?
-  rotables     Int       @default(0)
-  expiredCount Int       @default(0)
-  deletedCount Int       @default(0)
-  anchoredCount Int      @default(0)
-  failureCount Int       @default(0)
-  error        String?
-  result       String?   // JSON completo do resultado (pastas, arquivos vencidos, falhas)
+  id              String    @id // uuid, ou cron-<minuto> (id determinístico: N workers, 1 execução)
+  source          String    // cron | http
+  status          String    // queued | running | completed | failed | interrupted
+  requestedDryRun Boolean   @default(false) // pedido via ?dryRun=true
+  dryRun          Boolean?  // efetivo, decidido pelo worker ao reivindicar (ROTATOR_DRY_RUN do worker)
+  workerId        String?
+  queuedAt        DateTime  @default(now())
+  startedAt       DateTime?
+  heartbeatAt     DateTime?
+  finishedAt      DateTime?
+  rotables        Int       @default(0)
+  expiredCount    Int       @default(0)
+  deletedCount    Int       @default(0)
+  anchoredCount   Int       @default(0)
+  failureCount    Int       @default(0)
+  error           String?
+  result          String?   // JSON completo do resultado (pastas, arquivos vencidos, falhas)
 
-  @@index([startedAt])
+  @@index([status, queuedAt])
+  @@index([queuedAt])
+}
+
+// Trava global (linha única): no máximo uma execução do rotator por vez, entre todos os workers.
+// Considerada livre se runId for null ou se o heartbeat estiver velho (worker morreu).
+model RotatorLock {
+  id          Int       @id @default(1)
+  runId       String?
+  heartbeatAt DateTime?
+}
+
+// Presença dos workers, para o painel mostrar quem está online e com qual dry-run.
+model RotatorWorker {
+  id           String   @id // hostname:pid
+  startedAt    DateTime @default(now())
+  lastSeenAt   DateTime
+  masterDryRun Boolean
+  cronSchedule String?  // null = agendamento desligado
 }

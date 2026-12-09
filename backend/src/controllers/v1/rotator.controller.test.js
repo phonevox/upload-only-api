@@ -1,8 +1,8 @@
 import { describe, it, expect, vi, beforeAll } from "vitest";
 import jwt from "jsonwebtoken";
 
-// Banco em memória: usuários (por token) + a linha única de config do rotator.
-const db = vi.hoisted(() => ({ users: {}, config: null, runs: {} }));
+// Banco em memória: usuários (por token), a config do rotator, execuções e workers.
+const db = vi.hoisted(() => ({ users: {}, config: null, runs: [], workers: [] }));
 vi.mock("../../prisma/client.js", () => ({
   prisma: {
     user: { findUnique: vi.fn(async ({ where }) => db.users[where.token] ?? null) },
@@ -13,53 +13,35 @@ vi.mock("../../prisma/client.js", () => ({
       update: vi.fn(async ({ data }) => (db.config = { ...db.config, ...data })),
     },
     rotatorRun: {
-      upsert: vi.fn(async ({ where, create, update }) =>
-        (db.runs[where.id] = db.runs[where.id] ? { ...db.runs[where.id], ...update } : { ...create })),
-      findUnique: vi.fn(async ({ where }) => db.runs[where.id] ?? null),
-      // ponytail: mock ignora where/select; só ordena por startedAt
-      findMany: vi.fn(async () => Object.values(db.runs).sort((a, b) => b.startedAt - a.startedAt)),
-      findFirst: vi.fn(async () => Object.values(db.runs).sort((a, b) => b.startedAt - a.startedAt)[0] ?? null),
+      // ponytail: o mock só entende os filtros usados aqui (status in / notIn / id)
+      findFirst: vi.fn(async ({ where } = {}) => byNewest(db.runs.filter((r) => matches(r, where)))[0] ?? null),
+      findMany: vi.fn(async ({ where } = {}) => byNewest(db.runs.filter((r) => matches(r, where)))),
+      findUnique: vi.fn(async ({ where }) => db.runs.find((r) => r.id === where.id) ?? null),
+      create: vi.fn(async ({ data }) => { const r = { ...data, queuedAt: new Date() }; db.runs.push(r); return r; }),
     },
+    rotatorWorker: { findMany: vi.fn(async () => db.workers) },
   },
 }));
 const defaults = () => ({
   id: 1, schedulerEnabled: false, cronSchedule: "30 7 * * *", rotatePeriodDays: 7,
   clientsFolderId: null, configurationFolderName: "configuration", manualRotate: "[]", concurrency: 5,
 });
-
-// Drive falso: 1 cliente com 1 backup vencido e 1 recente.
-const deleted = vi.hoisted(() => []);
-// trava: segura a execução até o teste liberar (pra testar o 409)
-const gate = vi.hoisted(() => { let open; const p = new Promise((r) => (open = r)); return { p, open }; });
-vi.mock("../../services/v1/rotator/drive.js", () => ({
-  GoogleDriveGateway: {
-    fromEnv: () => ({
-      listSubfolders: async (id) => (await gate.p,
-        id === "clients-folder-id" ? [{ id: "acme", name: "acme" }] : [{ id: "acme-config", name: "configuration" }]),
-      listFiles: async () => [
-        { id: "old", name: "old.json", createdTime: "2000-01-01T00:00:00Z" },
-        { id: "new", name: "new.json", createdTime: new Date().toISOString() },
-      ],
-      deleteFile: async (id) => void deleted.push(id),
-    }),
-  },
-}));
+const byNewest = (rows) => [...rows].sort((a, b) => b.queuedAt - a.queuedAt);
+const matches = (r, where = {}) =>
+  (!where.status?.in || where.status.in.includes(r.status)) && (!where.status?.notIn || !where.status.notIn.includes(r.status));
 
 import { buildApp } from "../../../test/helpers/build-app.js";
-import { getManager } from "../../services/v1/rotator/index.js";
 
 const SECRET = "test-secret";
-let app;
+let app, admin, user;
 const token = (username, role) => {
   const t = jwt.sign({ username, role }, SECRET);
   db.users[t] = { id: 1, username, role };
   return { authorization: `Bearer ${t}` };
 };
-let admin, user;
 
 beforeAll(async () => {
   process.env.JWT_SECRET = SECRET;
-  delete process.env.ROTATOR_DRY_RUN; // padrão: dry-run mestre ligado
   admin = token("boss", "admin");
   user = token("joe", "user");
   app = await buildApp();
@@ -78,6 +60,7 @@ describe("/v1/rotator", () => {
 
     const bad = await app.inject({ method: "PATCH", url: "/v1/rotator/config", headers: admin, payload: { cronSchedule: "nope" } });
     expect(bad.statusCode).toBe(400);
+    // dry-run não é configurável pela API
     const unknown = await app.inject({ method: "PATCH", url: "/v1/rotator/config", headers: admin, payload: { dryRun: false } });
     expect(unknown.statusCode).toBe(400);
 
@@ -89,25 +72,28 @@ describe("/v1/rotator", () => {
     expect(ok.json()).toMatchObject({ clientsFolderId: "clients-folder-id", manualRotate: [{ id: "manual-folder-1", name: "Manual" }] });
   });
 
-  it("POST runs roda em dry-run (mestre ligado), bloqueia concorrente e expõe o resultado", async () => {
-    const res = await app.inject({ method: "POST", url: "/v1/rotator/runs", headers: admin });
+  it("POST runs enfileira (202), recusa outra pendente (409) e aparece no status/histórico", async () => {
+    db.workers = [{ id: "host:1", masterDryRun: true, lastSeenAt: new Date() }];
+    const res = await app.inject({ method: "POST", url: "/v1/rotator/runs?dryRun=true", headers: admin });
     expect(res.statusCode).toBe(202);
-    expect(res.json().dryRun).toBe(true);
-    expect((await app.inject({ method: "POST", url: "/v1/rotator/runs", headers: admin })).statusCode).toBe(409);
-    gate.open();
+    expect(res.json()).toMatchObject({ status: "queued", workersOnline: 1 });
+    const runId = res.json().runId;
+    expect(db.runs[0]).toMatchObject({ id: runId, requestedDryRun: true, status: "queued" });
 
-    await vi.waitFor(() => expect(getManager().running).toBe(false));
+    const again = await app.inject({ method: "POST", url: "/v1/rotator/runs", headers: admin });
+    expect(again.statusCode).toBe(409);
+    expect(again.json()).toMatchObject({ runId, status: "queued" });
+
+    const status = (await app.inject({ method: "GET", url: "/v1/rotator/status", headers: admin })).json();
+    expect(status).toMatchObject({ running: null, lastRun: null, workers: [{ id: "host:1" }] });
+    expect(status.queued.map((r) => r.id)).toEqual([runId]);
+
+    db.runs[0].status = "completed";
+    db.runs[0].result = JSON.stringify({ deletedCount: 0 });
     const last = await app.inject({ method: "GET", url: "/v1/rotator/runs/last", headers: admin });
-    expect(last.json()).toMatchObject({ id: res.json().runId, status: "completed", expiredCount: 2, result: { dryRun: true, deletedCount: 0 } });
-    // pasta automática + a manual cadastrada no PATCH acima, cada uma com 1 vencido
-    expect(last.json().result.expired.map((e) => e.folder).sort()).toEqual(["Manual", "acme/configuration"]);
-    expect(deleted).toEqual([]);
+    expect(last.json()).toMatchObject({ id: runId, status: "completed", result: { deletedCount: 0 } });
 
-    const status = await app.inject({ method: "GET", url: "/v1/rotator/status", headers: admin });
-    expect(status.json()).toMatchObject({ masterDryRun: true, running: null, lastRun: { status: "completed" } });
-
-    const list = await app.inject({ method: "GET", url: "/v1/rotator/runs?limit=5", headers: admin });
-    expect(list.json().data).toHaveLength(1);
+    expect((await app.inject({ method: "GET", url: "/v1/rotator/runs?limit=5", headers: admin })).json().data).toHaveLength(1);
     expect((await app.inject({ method: "GET", url: "/v1/rotator/runs?limit=999", headers: admin })).statusCode).toBe(400);
     expect((await app.inject({ method: "GET", url: "/v1/rotator/runs/nope", headers: admin })).statusCode).toBe(404);
   });
