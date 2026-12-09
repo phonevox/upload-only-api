@@ -71,7 +71,7 @@ export function App() {
                 key={n.path}
                 href={href(n.path)}
                 aria-current={active ? 'page' : undefined}
-                className={cx('px-3 py-1.5 text-[15px] whitespace-nowrap hover:bg-hover hover:text-hover-ink hover:underline', active ? 'bg-accent text-accent-ink' : 'text-muted')}
+                className={cx('px-3 py-1.5 text-[15px] whitespace-nowrap hover:underline', active ? 'bg-accent text-accent-ink' : 'text-muted hover:bg-hover hover:text-hover-ink')}
               >
                 {n.label}
               </a>
