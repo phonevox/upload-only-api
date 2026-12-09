@@ -4,6 +4,19 @@ import { verifyToken } from '../utils/jwt/index.js'
 import { hashServiceToken, isServiceToken, SERVICE_TOKEN_PREFIX } from '../services/v1/service-accounts/token.js'
 import { audit } from '../services/v1/audit/index.js'
 import { effectivePermissions } from '../services/v1/permissions/index.js'
+import { isSessionToken, resolveSession } from '../services/v1/sessions/index.js'
+
+/** Pessoa como as rotas a veem. Permissões lidas do banco a cada requisição: mudança vale na hora. */
+const personOf = (user) => ({
+    kind: 'user',
+    id: user.id,
+    username: user.username,
+    role: user.role,
+    email: user.email,
+    root_path: user.root_path,
+    permissions: effectivePermissions(user),
+    storedPermissions: user.permissions ?? null,
+})
 
 export async function requireAuth(req, reply) {
     const logger = logging.getLogger(`${req?.logger?.name}.requireAuth`)
@@ -16,6 +29,21 @@ export async function requireAuth(req, reply) {
 
     const token = authHeader.split(' ')[1]
 
+    // sessão do painel: expira; 401 com código para o painel avisar "você foi desconectado"
+    if (isSessionToken(token)) {
+        const s = await resolveSession(token)
+        const user = s.status === 'ok' ? await prisma.user.findUnique({ where: { id: s.userId } }) : null
+        if (!user) {
+            if (s.status === 'expired') {
+                const who = await prisma.user.findUnique({ where: { id: s.userId } }).catch(() => null)
+                audit({ actorType: 'user', actor: who?.username ?? null, action: 'auth.session_expired', ok: true, ip: req.ip ?? null, details: { reason: s.reason } })
+            }
+            return reply.code(401).send({ message: 'Session expired', code: 'session_expired' })
+        }
+        req.user = personOf(user)
+        return
+    }
+
     try {
         // Valida o token (pode lançar erro)
         verifyToken(token)
@@ -27,18 +55,7 @@ export async function requireAuth(req, reply) {
         }
         // logger.warn(`User authenticated: ${user.username}`)
 
-        // Anexa o usuário à requisição
-        req.user = {
-            kind: 'user',
-            id: user.id,
-            username: user.username,
-            role: user.role,
-            email: user.email,
-            root_path: user.root_path,
-            // lidas do banco a cada requisição: mudança de permissão vale na hora, sem novo login
-            permissions: effectivePermissions(user),
-            storedPermissions: user.permissions ?? null,
-        }
+        req.user = personOf(user)
 
     } catch (err) {
         logger.warn(`Authentication failed: ${err?.message || err}`)

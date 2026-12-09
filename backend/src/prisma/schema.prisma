@@ -42,6 +42,18 @@ model ServiceAccount {
   revokedAt   DateTime?
 }
 
+// Sessão do painel (login pela web): expira por inatividade e por idade. Guarda só o hash do token.
+// O token de API (User.token) continua sem expirar: é o que centrais e scripts usam.
+model PanelSession {
+  id         Int      @id @default(autoincrement())
+  tokenHash  String   @unique
+  userId     Int
+  createdAt  DateTime @default(now())
+  lastSeenAt DateTime
+
+  @@index([userId])
+}
+
 // Registro de auditoria: tudo o que acontece (pessoas, centrais, retenção, rotator, uploads, logins).
 // Nunca guarda segredo. O worker apaga o que passa de 180 dias.
 model AuditEvent {
