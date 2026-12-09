@@ -166,3 +166,17 @@ describe("auditoria de centrais", () => {
     expect(audited("service.create")[0]).toMatchObject({ target: "123-456-acme", ok: false });
   });
 });
+
+describe("nome de exibição", () => {
+  it("é opcional, salva ao criar e ao editar, e pode ser apagado", async () => {
+    const a = (await call("POST", "", admin, { name: "777-1-x", root_path: "clientes/777-1-x", displayName: "  Padaria do Zé  " })).json().account;
+    expect(a.displayName).toBe("Padaria do Zé");
+    const edited = (await call("PATCH", `/${a.id}`, admin, { displayName: "Padaria Zé Filial" })).json();
+    expect(edited.displayName).toBe("Padaria Zé Filial");
+    expect((await call("PATCH", `/${a.id}`, admin, { displayName: "" })).json().displayName).toBeNull();
+    expect((await create("777-2-y")).json().account.displayName ?? null).toBeNull();
+  });
+  it("mais de 100 caracteres é 400", async () => {
+    expect((await call("POST", "", admin, { name: "777-3-z", root_path: "c/777", displayName: "x".repeat(101) })).statusCode).toBe(400);
+  });
+});
