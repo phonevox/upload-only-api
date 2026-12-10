@@ -42,6 +42,20 @@ model ServiceAccount {
   revokedAt   DateTime?
 }
 
+// Chave de provisionamento: o técnico a usa na central (pvx autobackup) para criar a conta
+// de serviço daquela central. Só cria centrais; não entra no painel nem envia backup.
+model ProvisioningKey {
+  id          Int       @id @default(autoincrement())
+  name        String    @unique
+  description String?
+  tokenHash   String    @unique
+  tokenPrefix String
+  createdAt   DateTime  @default(now())
+  createdBy   String
+  lastUsedAt  DateTime?
+  revokedAt   DateTime?
+}
+
 // Sessão do painel (login pela web): expira por inatividade e por idade. Guarda só o hash do token.
 // O token de API (User.token) continua sem expirar: é o que centrais e scripts usam.
 model PanelSession {

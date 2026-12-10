@@ -99,6 +99,18 @@ export interface ServiceAccount {
   revokedAt: string | null
 }
 
+/** Chave de provisionamento: a central a usa (pvx autobackup) para criar a própria conta. Só cria centrais. */
+export interface ProvisioningKey {
+  id: number
+  name: string
+  description: string | null
+  tokenPrefix: string
+  createdAt: string
+  createdBy: string
+  lastUsedAt: string | null
+  revokedAt: string | null
+}
+
 /** Um evento do registro de auditoria. actor null: login com usuário inexistente ou token recusado. */
 export interface AuditEvent {
   id: number
