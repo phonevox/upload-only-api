@@ -133,8 +133,12 @@ export function deriveTokens(base: Base, scheme: Scheme): Tokens {
 
 export const schemeFor = (mode: Mode, system: Scheme): Scheme => (mode === 'system' ? system : mode)
 
+/** Presets que só existem no escuro (meme: o leonardo não conhece o modo claro). */
+export const DARK_ONLY = new Set(['leonardo'])
+export const isDarkOnly = (a: Pick<Appearance, 'preset'>) => DARK_ONLY.has(a.preset)
+
 export function resolve(a: Appearance, system: Scheme): { scheme: Scheme; tokens: Tokens; font: string } {
-  const scheme = schemeFor(a.mode, system)
+  const scheme = isDarkOnly(a) ? 'dark' : schemeFor(a.mode, system)
   return { scheme, tokens: { ...deriveTokens(a.base, scheme), ...a.advanced?.[scheme] }, font: FONTS[a.font].stack }
 }
 
@@ -180,5 +184,5 @@ export interface CachePayload { mode: Mode; dark: Tokens; light: Tokens; font: s
 /** O que o script inline do index.html lê do localStorage para pintar antes do React. */
 export function cachePayload(a: Appearance): CachePayload {
   const tokensFor = (s: Scheme) => ({ ...deriveTokens(a.base, s), ...a.advanced?.[s] })
-  return { mode: a.mode, dark: tokensFor('dark'), light: tokensFor('light'), font: FONTS[a.font].stack }
+  return { mode: isDarkOnly(a) ? 'dark' : a.mode, dark: tokensFor('dark'), light: tokensFor('light'), font: FONTS[a.font].stack }
 }

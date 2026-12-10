@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import { errorText } from '../api'
-import { useAppearance } from '../appearance'
-import { contrast, deriveTokens, FONTS, PRESETS, TOKENS, type Appearance, type Base, type FontId, type Mode, type Scheme, type Token, type Tokens } from '../theme'
+import { leonardoGlitch, useAppearance } from '../appearance'
+import { contrast, deriveTokens, FONTS, isDarkOnly, PRESETS, TOKENS, type Appearance, type Base, type FontId, type Mode, type Scheme, type Token, type Tokens } from '../theme'
 import { Button, Card, ConfirmDialog, cx, PageHeader, Select, useToast, UnsavedBar } from '../ui/ui'
 
 const MODES: { id: Mode; label: string }[] = [
@@ -127,7 +127,7 @@ export function AppearancePage() {
 
       <div className="flex flex-col gap-12">
       <Card title="modo">
-        <Tabs label="Modo do tema" value={draft.mode} options={MODES} onChange={(mode) => update({ mode })} />
+        <Tabs label="Modo do tema" value={draft.mode} options={MODES} onChange={(mode) => { if (isDarkOnly(draft) && mode !== 'dark') leonardoGlitch(toast); update({ mode }) }} />
       </Card>
 
       <Card title="presets">
