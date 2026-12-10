@@ -203,13 +203,16 @@ export function Parts({ children }: { children: ReactNode }) {
 
 // ---------- Selo ----------
 // warning tem fundo (destaque, ex.: simulação); caution é só o texto amarelo (um status, ex.: interrompida)
-type Tone = 'neutral' | 'accent' | 'success' | 'warning' | 'caution' | 'danger'
+type Tone = 'neutral' | 'accent' | 'success' | 'warning' | 'caution' | 'danger' | 'solid-accent' | 'solid-hover'
 const TONES: Record<Tone, string> = {
   neutral: 'text-muted',
   accent: 'text-link',
   success: 'text-success',
   warning: 'bg-warning px-1.5 text-[#141414]',
   caution: 'text-warning-ink',
+  // fundo cheio com a cor do tema (ex.: nível da conta no painel)
+  'solid-accent': 'bg-accent px-1.5 text-accent-ink',
+  'solid-hover': 'bg-hover px-1.5 text-hover-ink',
   danger: 'text-danger',
 }
 export const Badge = ({ tone = 'neutral', children }: { tone?: Tone; children: ReactNode }) => (

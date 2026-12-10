@@ -12,7 +12,8 @@ import { TokenDialog } from './Centrais'
 const centralName = (username: string) => username.toLowerCase().replace(/[^a-z0-9-]+/g, '-').replace(/^-+|-+$/g, '')
 
 const ROLE_LABEL: Record<Role, string> = { user: 'Usuário', admin: 'Admin', superadmin: 'Superadmin' }
-const ROLE_TONE = { user: 'neutral', admin: 'accent', superadmin: 'warning' } as const
+// usuário comum é o normal: sem fundo. Admin, superadmin e personalizado se destacam.
+const ROLE_TONE = { user: 'neutral', admin: 'solid-accent', superadmin: 'warning' } as const
 
 export function UsersPage() {
   const { user: me } = useAuth()
@@ -193,12 +194,13 @@ function UserRow({ user: u, isMe, isCentral, locked, actions }: { user: User; is
               <span className="truncate font-bold" title={u.username}>{u.username}</span>
               {isCentral && <Badge>central</Badge>}
             </span>
-            {u.email && <span className="flex min-w-0 items-center gap-1.5 text-xs text-muted"><IconMail className="size-3 shrink-0" aria-label="Email" /><span className="truncate">{u.email}</span></span>}
           </span>
         </span>
-        <span className="flex items-center gap-1.5 text-sm"><IconShield className="size-3.5 text-muted" aria-label="Nível" /><Badge tone={u.custom ? 'neutral' : ROLE_TONE[u.role]}>{u.custom ? 'Personalizado' : ROLE_LABEL[u.role]}</Badge></span>
-        <span className="flex min-w-0 items-center gap-1.5 text-sm text-muted">
-          {u.root_path && <><IconFolder className="size-3.5 shrink-0" aria-label="Pasta raiz" /><span className="truncate font-mono text-xs">{u.root_path}</span></>}
+        <span className="flex items-center gap-1.5 text-sm"><IconShield className="size-3.5 text-muted" aria-label="Nível" /><Badge tone={u.custom ? 'solid-hover' : ROLE_TONE[u.role]}>{u.custom ? 'Personalizado' : ROLE_LABEL[u.role]}</Badge></span>
+        {/* pasta e email na mesma linha: todas as linhas ficam com a mesma altura */}
+        <span className="flex min-w-0 items-center gap-x-4 text-sm text-muted">
+          {u.root_path && <span className="flex min-w-0 items-center gap-1.5"><IconFolder className="size-3.5 shrink-0" aria-label="Pasta raiz" /><span className="truncate font-mono text-xs">{u.root_path}</span></span>}
+          {u.email && <span className="flex min-w-0 items-center gap-1.5"><IconMail className="size-3.5 shrink-0" aria-label="Email" /><span className="truncate">{u.email}</span></span>}
         </span>
       </div>
       <RowMenu label={`Opções de ${u.username}`} actions={actions} />

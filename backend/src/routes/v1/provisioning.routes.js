@@ -1,5 +1,5 @@
 import {
-    listProvisioningKeys, createProvisioningKey, revokeProvisioningKey, deleteProvisioningKey, provisionCentral,
+    listProvisioningKeys, createProvisioningKey, updateProvisioningKey, revokeProvisioningKey, deleteProvisioningKey, provisionCentral,
 } from "../../controllers/v1/provisioning.controller.js";
 import { requireAuth, requirePermission, requireProvisioner } from "../../middlewares/auth.js";
 
@@ -10,6 +10,7 @@ export default async function provisioningRoutes(fastify) {
     const operate = [requireAuth, requirePermission('panel.operate')];
     fastify.get('/provisioning-keys', { onRequest: view, handler: listProvisioningKeys })
     fastify.post('/provisioning-keys', { onRequest: operate, handler: createProvisioningKey })
+    fastify.patch('/provisioning-keys/:id', { onRequest: operate, handler: updateProvisioningKey })
     fastify.post('/provisioning-keys/:id/revoke', { onRequest: operate, handler: revokeProvisioningKey })
     fastify.delete('/provisioning-keys/:id', { onRequest: operate, handler: deleteProvisioningKey })
 
