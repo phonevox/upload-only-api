@@ -125,7 +125,7 @@ export function AppearancePage() {
     <>
       <PageHeader title="aparência" description="Suas cores no painel, salvas na sua conta." />
 
-      <div className="flex flex-col gap-8">
+      <div className="flex flex-col gap-12">
       <Card title="modo">
         <Tabs label="Modo do tema" value={draft.mode} options={MODES} onChange={(mode) => update({ mode })} />
       </Card>

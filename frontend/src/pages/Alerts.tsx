@@ -75,7 +75,7 @@ function AlertsForm({ saved, onSaved }: { saved: AlertConfig; onSaved: (c: Alert
   }
 
   return (
-    <form id="alerts-form" onSubmit={submit} noValidate className="flex flex-col gap-8">
+    <form id="alerts-form" onSubmit={submit} noValidate className="flex flex-col gap-12">
       {!canConfigure && <Alert tone="accent">Você pode ver os alertas, mas não tem permissão para mudar.</Alert>}
       <fieldset disabled={!canConfigure} className="contents">
         <Card title="Quando alertar">

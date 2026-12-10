@@ -633,8 +633,7 @@ export function PageHeader({ title, description, actions, below }: { title: stri
         <div className="flex flex-col gap-3 border-b border-line pb-2 sm:flex-row sm:items-end sm:justify-between">
           <div className="min-w-0 flex-1">
             <h2 className="text-base font-bold lowercase"><span className="text-link">###</span> {title}</h2>
-            {/* recuo de "### " (4 caracteres na fonte do título): o texto fica sob a palavra, como parte da seção */}
-            {description && <p className="mt-1 text-sm text-muted sm:pl-[2.4rem]">{description}</p>}
+            {description && <p className="mt-1 text-sm text-muted">{description}</p>}
           </div>
           {actions && <div className="flex shrink-0 items-center gap-1">{actions}</div>}
         </div>
@@ -648,8 +647,7 @@ export function PageHeader({ title, description, actions, below }: { title: stri
       <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
         <div className="min-w-0 flex-1">
           <h1 className="text-sm font-bold lowercase"><span className="text-link">##</span> {title}</h1>
-          {/* recuo de "## " (3 caracteres) */}
-          {description && <p className="mt-1 text-sm text-muted sm:pl-[3ch]">{description}</p>}
+          {description && <p className="mt-1 text-sm text-muted">{description}</p>}
         </div>
         {actions && <div className="flex shrink-0 items-center gap-1">{actions}</div>}
       </div>
@@ -669,9 +667,7 @@ export function Card({ title, actions, children, className }: { title?: string; 
           {actions}
         </header>
       )}
-      {/* conteúdo recuado sob a palavra do título, com uma linha na margem do recuo: onde a linha acaba,
-          o bloco acabou ("#### " = 5 caracteres de text-sm; "## " = 3) */}
-      <div className={cx(title && 'sm:border-l-2 sm:border-line', title && (depth > 0 ? 'sm:ml-[0.3rem] sm:pl-[2.2rem]' : 'sm:ml-[0.3rem] sm:pl-[1.15rem]'))}>{children}</div>
+      <div>{children}</div>
     </section>
   )
 }
