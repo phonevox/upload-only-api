@@ -78,8 +78,10 @@ function AlertsForm({ saved, onSaved }: { saved: AlertConfig; onSaved: (c: Alert
     <form id="alerts-form" onSubmit={submit} noValidate className="flex flex-col gap-12">
       {!canConfigure && <Alert tone="accent">Você pode ver os alertas, mas não tem permissão para mudar.</Alert>}
       <fieldset disabled={!canConfigure} className="contents">
+        {/* bento: "quando alertar" é estreito (só o que precisa) e o discord fica com o resto da linha */}
+        <div className="grid gap-12 lg:grid-cols-[auto_minmax(0,1fr)] lg:gap-x-16">
         <Card title="Quando alertar">
-          <div className="grid gap-4 sm:grid-cols-2">
+          <div className="flex flex-col gap-4">
             <Field label="Sem backup há mais de (horas)" error={errors.staleHours} help="Central ativa que não manda backup há mais que isso. Central que nunca mandou conta a partir da criação.">
               {(f) => <Input id={f.id} aria-describedby={f.describedBy} aria-invalid={f.invalid} type="number" inputMode="numeric" min={1} max={720} value={d.staleHours} onChange={(e) => set('staleHours', e.target.value)} className="sm:max-w-32" />}
             </Field>
@@ -112,6 +114,7 @@ function AlertsForm({ saved, onSaved }: { saved: AlertConfig; onSaved: (c: Alert
             </div>
           </div>
         </Card>
+        </div>
 
         <UnsavedBar dirty={dirty} pending={pending} form="alerts-form" onDiscard={() => { setD(toDraft(saved)); setErrors({}) }} />
       </fieldset>
