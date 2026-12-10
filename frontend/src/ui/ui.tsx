@@ -88,12 +88,12 @@ export function Checkbox({ label, hint, tip, help, ...p }: InputHTMLAttributes<H
 }
 
 /**
- * [?] com balão: aparece no hover e no foco do teclado; o texto também é lido pelo leitor de tela.
- * O balão vai para a camada de cima (Popover API), então diálogo com rolagem não corta.
+ * Balão ancorado num elemento: aparece no hover e no foco do teclado; o texto também é lido
+ * pelo leitor de tela. Vai para a camada de cima (Popover API), então diálogo com rolagem não corta.
  */
-export function Help({ id, text }: { id?: string; text: string }) {
+export function Tip({ text, children, label, className, id }: { text: string; children: ReactNode; label?: string; className?: string; id?: string }) {
   const ownId = useId().replace(/:/g, '')
-  const tipId = id ?? `help-${ownId}`
+  const tipId = id ?? `tip-${ownId}`
   const anchor = useRef<HTMLSpanElement>(null)
   const tip = useRef<HTMLSpanElement>(null)
   const show = () => {
@@ -111,21 +111,53 @@ export function Help({ id, text }: { id?: string; text: string }) {
       <span
         ref={anchor}
         tabIndex={0}
-        aria-label="Ajuda"
+        aria-label={label}
         aria-describedby={tipId}
         onMouseEnter={show}
         onMouseLeave={hide}
         onFocus={show}
         onBlur={hide}
         onKeyDown={(e) => e.key === 'Escape' && hide()}
-        className="cursor-help text-xs text-link hover:bg-hover hover:text-hover-ink focus-visible:bg-hover focus-visible:text-hover-ink"
+        className={cx('cursor-help', className)}
       >
-        [?]
+        {children}
       </span>
-      <span ref={tip} id={tipId} role="tooltip" popover="manual" className="pointer-events-none fixed m-0 w-max border-0 max-w-64 bg-ink px-2.5 py-1.5 text-xs text-bg">
+      <span ref={tip} id={tipId} role="tooltip" popover="manual" className="pointer-events-none fixed m-0 w-max max-w-64 border-0 bg-ink px-2.5 py-1.5 text-xs font-normal text-bg">
         {text}
       </span>
     </>
+  )
+}
+
+/** [?] com balão de ajuda (Tip). */
+export const Help = ({ id, text }: { id?: string; text: string }) => (
+  <Tip id={id} text={text} label="Ajuda" className="text-xs text-link hover:bg-hover hover:text-hover-ink focus-visible:bg-hover focus-visible:text-hover-ink">[?]</Tip>
+)
+
+/** Busca com o [×] nosso (o nativo não tem hover): limpa e devolve o foco ao campo. */
+export function SearchInput({ value, onValue, className, ...p }: Omit<InputHTMLAttributes<HTMLInputElement>, 'value' | 'onChange'> & { value: string; onValue: (v: string) => void }) {
+  const ref = useRef<HTMLInputElement>(null)
+  return (
+    <span className={cx('relative flex w-full min-w-0', className)}>
+      <input
+        ref={ref}
+        type="search"
+        {...p}
+        value={value}
+        onChange={(e) => onValue(e.target.value)}
+        className={cx(inputCls, 'pr-10 [&::-webkit-search-cancel-button]:appearance-none')}
+      />
+      {value && (
+        <button
+          type="button"
+          aria-label="Limpar busca"
+          onClick={() => { onValue(''); ref.current?.focus() }}
+          className="absolute inset-y-1 right-1 grid w-8 cursor-pointer place-items-center text-link hover:bg-hover hover:text-hover-ink focus-visible:bg-hover focus-visible:text-hover-ink"
+        >
+          ×
+        </button>
+      )}
+    </span>
   )
 }
 

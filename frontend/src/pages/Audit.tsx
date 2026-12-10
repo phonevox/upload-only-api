@@ -3,7 +3,7 @@ import { api, errorText, type AuditEvent } from '../api'
 import { actionLabel, actionTone, AUDIT_CATEGORIES, formatValue, splitDetails, type ActionTone } from '../audit'
 import { formatDateTime, formatRelative } from '../format'
 import { useResource } from '../useResource'
-import { Button, Checkbox, cx, Dialog, Empty, ErrorState, Input, PageHeader, PullToRefresh, RefreshButton, Segmented, Skeleton, useToast } from '../ui/ui'
+import { Button, Checkbox, cx, Dialog, Empty, ErrorState, Input, PageHeader, PullToRefresh, RefreshButton, Segmented, Skeleton, useToast, SearchInput } from '../ui/ui'
 
 type Page = { data: AuditEvent[]; nextCursor: number | null }
 
@@ -71,7 +71,7 @@ export function AuditPage() {
             <Segmented label="Categoria" options={AUDIT_CATEGORIES} value={f.category} onChange={(category) => setF((x) => ({ ...x, category }))} />
             <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
               <Checkbox checked={f.failures} onChange={(e) => setF((x) => ({ ...x, failures: e.target.checked }))} label="Só falhas" />
-              <Input type="search" aria-label="Buscar por quem" placeholder="quem (pessoa ou svc:central)…" value={actorInput} onChange={(e) => setActorInput(e.target.value)} className="sm:max-w-56" />
+              <SearchInput aria-label="Buscar por quem" placeholder="quem (pessoa ou svc:central)…" value={actorInput} onValue={setActorInput} className="sm:max-w-56" />
               <label className="flex items-center gap-2 text-sm text-muted">
                 de <Input type="date" value={f.from} onChange={(e) => setF((x) => ({ ...x, from: e.target.value }))} className="!w-auto" />
               </label>

@@ -6,7 +6,7 @@ import { formatDateTime, formatRelative } from '../format'
 import { conventionRootPath } from '../rootPath'
 import { useResource } from '../useResource'
 import { IconPlus } from '../ui/icons'
-import { Badge, Button, ConfirmDialog, Dialog, Empty, ErrorState, Field, Input, PageHeader, PullToRefresh, RefreshButton, RowMenu, Skeleton, useToast } from '../ui/ui'
+import { Badge, Button, ConfirmDialog, Dialog, Empty, ErrorState, Field, Input, PageHeader, PullToRefresh, RefreshButton, RowMenu, Skeleton, useToast, SearchInput } from '../ui/ui'
 
 type Issued = { account: ServiceAccount; token: string }
 type Confirm = { kind: 'token' | 'revoke' | 'delete'; account: ServiceAccount }
@@ -68,7 +68,7 @@ export function CentraisPage() {
           <RefreshButton onClick={() => void list.reload()} pending={list.loading} />
           {canOperate && <Button variant="primary" onClick={() => setEditing('new')}><IconPlus /> Nova central</Button>}
         </>}
-        below={all.length > 0 && <Input type="search" aria-label="Buscar central" placeholder="Buscar por nome, pasta ou descrição…" value={q} onChange={(e) => setQ(e.target.value)} className="sm:max-w-sm" />}
+        below={all.length > 0 && <SearchInput aria-label="Buscar central" placeholder="Buscar por nome, pasta ou descrição…" value={q} onValue={setQ} className="sm:max-w-sm" />}
       />
 
       {list.loading ? <Skeleton rows={4} /> : list.error ? (
@@ -140,7 +140,7 @@ export function CentraisPage() {
   )
 }
 
-function TokenDialog({ issued, onClose }: { issued: Issued; onClose: () => void }) {
+export function TokenDialog({ issued, onClose }: { issued: Issued; onClose: () => void }) {
   const toast = useToast()
   // navigator.clipboard só existe em HTTPS/localhost; em HTTP vira o aviso de copiar na mão
   const copy = () =>

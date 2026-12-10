@@ -1,10 +1,15 @@
-import { useState, type FormEvent } from 'react'
-import { api, ApiError, errorText, type Role, type User } from '../api'
+import { useMemo, useState, type FormEvent } from 'react'
+import { api, ApiError, errorText, type Role, type ServiceAccount, type User } from '../api'
 import { useAuth } from '../auth'
 import { useResource } from '../useResource'
-import { Badge, Button, Checkbox, ConfirmDialog, Dialog, Empty, ErrorState, Field, Input, PageHeader, PullToRefresh, RefreshButton, RowMenu, Select, Skeleton, useToast, type RowAction } from '../ui/ui'
+import { Badge, Button, Checkbox, cx, Tip, ConfirmDialog, Dialog, Empty, ErrorState, Field, Input, PageHeader, PullToRefresh, RefreshButton, RowMenu, Select, Skeleton, useToast, type RowAction, SearchInput } from '../ui/ui'
 import { can, choicesFor, defaultPermissions, DEPENDS_ON, PERMISSION_GROUPS, PERMISSIONS, PRESETS, presetOf, withDependencies, type Permission } from '../permissions'
 import { IconFolder, IconMail, IconPlus, IconShield } from '../ui/icons'
+import { sortUsers, type SortDir, type UserSortKey } from '../userSort'
+import { TokenDialog } from './Centrais'
+
+/** Nome de central a partir do usuário: a central só aceita minúsculas, números e - ("clinica_ad" vira "clinica-ad"). */
+const centralName = (username: string) => username.toLowerCase().replace(/[^a-z0-9-]+/g, '-').replace(/^-+|-+$/g, '')
 
 const ROLE_LABEL: Record<Role, string> = { user: 'Usuário', admin: 'Admin', superadmin: 'Superadmin' }
 const ROLE_TONE = { user: 'neutral', admin: 'accent', superadmin: 'warning' } as const
@@ -17,6 +22,14 @@ export function UsersPage() {
   const [editing, setEditing] = useState<User | 'new' | null>(null)
   const [removing, setRemoving] = useState<User | null>(null)
   const [removePending, setRemovePending] = useState(false)
+  const [sort, setSort] = useState<{ key: UserSortKey; dir: SortDir }>({ key: 'name', dir: 'asc' })
+  // provisório: converter conta de usuário (modelo antigo das centrais) em central
+  const centrals = useResource<{ data: ServiceAccount[] }>(can(me, 'panel.view') ? '/v1/service-accounts' : null)
+  const centralNames = useMemo(() => new Set((centrals.data?.data ?? []).map((c) => c.name)), [centrals.data])
+  const [converting, setConverting] = useState<User | null>(null)
+  const [convertPending, setConvertPending] = useState(false)
+  const [issued, setIssued] = useState<{ account: ServiceAccount; token: string } | null>(null)
+  const convertible = (u: User) => u.role === 'user' && !u.custom && !!u.root_path && centralName(u.username).length >= 2
 
   const isSuper = me?.role === 'superadmin'
   // espelho do backend: root só se edita; superadmin só por superadmin; senão o alvo não pode ter nada que você não tem
@@ -27,14 +40,38 @@ export function UsersPage() {
       : u.permissions.every((p) => me?.permissions.includes(p))
 
   const needle = q.trim().toLowerCase()
-  const list = (users.data?.data ?? [])
-    .filter((u) => !needle || u.username.toLowerCase().includes(needle) || u.email?.toLowerCase().includes(needle))
-    .sort((a, b) => a.username.localeCompare(b.username))
+  const list = sortUsers(
+    (users.data?.data ?? []).filter((u) => !needle || [u.username, u.email ?? '', u.root_path ?? ''].some((v) => v.toLowerCase().includes(needle))),
+    sort.key, sort.dir,
+  )
+  // mesma coluna inverte; coluna nova começa no sentido mais útil (nível: maior primeiro)
+  const sortBy = (key: UserSortKey) => setSort((s) => (s.key === key ? { key, dir: s.dir === 'asc' ? 'desc' : 'asc' } : { key, dir: key === 'level' ? 'desc' : 'asc' }))
 
   const actionsFor = (u: User): RowAction[] => [
     { label: 'Editar', onSelect: () => setEditing(u), disabled: !can(me, 'users.edit') || !canManage(u) },
+    ...(can(me, 'panel.operate') && convertible(u)
+      ? [{ label: centralNames.has(centralName(u.username)) ? 'Já é central' : 'Converter para central', onSelect: () => setConverting(u), disabled: centralNames.has(centralName(u.username)) }]
+      : []),
     { label: 'Apagar', danger: true, onSelect: () => setRemoving(u), disabled: !can(me, 'users.delete') || !canManage(u) || isRoot(u) || u.username === me?.username },
   ]
+
+  async function convert() {
+    if (!converting) return
+    setConvertPending(true)
+    try {
+      const res = await api<{ account: ServiceAccount; token: string }>('/v1/service-accounts', {
+        method: 'POST',
+        json: { name: centralName(converting.username), root_path: converting.root_path, description: `convertida da conta de usuário ${converting.username}` },
+      })
+      setConverting(null)
+      setIssued(res)
+      void centrals.reload({ silent: true })
+    } catch (err) {
+      toast(errorText(err), 'danger')
+    } finally {
+      setConvertPending(false)
+    }
+  }
 
   async function remove() {
     if (!removing) return
@@ -63,7 +100,7 @@ export function UsersPage() {
             {can(me, 'users.create') && <Button variant="primary" onClick={() => setEditing('new')}><IconPlus /> Novo usuário</Button>}
           </>
         }
-        below={users.data && users.data.data.length > 0 && <Input type="search" aria-label="Buscar usuário" placeholder="Buscar por nome ou email…" value={q} onChange={(e) => setQ(e.target.value)} className="sm:max-w-sm" />}
+        below={users.data && users.data.data.length > 0 && <SearchInput aria-label="Buscar usuário" placeholder="Buscar por nome, email ou pasta…" value={q} onValue={setQ} className="sm:max-w-sm" />}
       />
 
       {users.loading ? <Skeleton rows={4} /> : users.error ? <ErrorState error={users.error} onRetry={() => void users.reload()} /> : list.length === 0 ? (
@@ -73,11 +110,14 @@ export function UsersPage() {
           <Empty title="Nenhum usuário" action={can(me, 'users.create') && <Button variant="primary" onClick={() => setEditing('new')}>Criar usuário</Button>} />
         )
       ) : (
-        <ul className="[&>li:nth-child(even)]:bg-surface-2 [&>li:nth-child(odd)]:bg-surface">
-          {list.map((u) => (
-            <UserRow key={u.id} user={u} isMe={u.username === me?.username} locked={!canManage(u)} actions={actionsFor(u)} />
-          ))}
-        </ul>
+        <>
+          <SortHeader sort={sort} onSort={sortBy} />
+          <ul className="[&>li:nth-child(even)]:bg-surface-2 [&>li:nth-child(odd)]:bg-surface">
+            {list.map((u) => (
+              <UserRow key={u.id} user={u} isMe={u.username === me?.username} isCentral={centralNames.has(centralName(u.username))} locked={!canManage(u)} actions={actionsFor(u)} />
+            ))}
+          </ul>
+        </>
       )}
 
       <UserDialog
@@ -91,6 +131,13 @@ export function UsersPage() {
           void users.reload({ silent: true })
         }}
       />
+      <ConfirmDialog open={!!converting} title="Converter para central" confirmLabel="Converter" pending={convertPending} onCancel={() => setConverting(null)} onConfirm={() => void convert()}>
+        {converting && <>
+          Cria a central <b className="font-mono">{centralName(converting.username)}</b> com a mesma pasta, <span className="font-mono">{converting.root_path}</span>, e mostra o token dela.
+          {' '}A conta de usuário continua funcionando até você trocar o token na central; depois, apague-a.
+        </>}
+      </ConfirmDialog>
+      {issued && <TokenDialog issued={issued} onClose={() => setIssued(null)} />}
       <ConfirmDialog open={!!removing} title="Apagar usuário" confirmLabel="Apagar" pending={removePending} onCancel={() => setRemoving(null)} onConfirm={() => void remove()}>
         Apagar <b className="[overflow-wrap:anywhere]">{removing?.username}</b>? O token dele para de funcionar na hora. Não dá para desfazer.
       </ConfirmDialog>
@@ -98,24 +145,60 @@ export function UsersPage() {
   )
 }
 
+// colunas: as mesmas larguras no cabeçalho e nas linhas, para ficarem alinhados
+const COLS = 'sm:grid sm:grid-cols-[15rem_10rem_minmax(0,1fr)] sm:items-center sm:gap-4'
+
+/** Cabeçalho que ordena: clicar na coluna ordena por ela; de novo, inverte. */
+function SortHeader({ sort, onSort }: { sort: { key: UserSortKey; dir: SortDir }; onSort: (k: UserSortKey) => void }) {
+  const col = (key: UserSortKey, label: string) => {
+    const on = sort.key === key
+    return (
+      <button
+        type="button"
+        onClick={() => onSort(key)}
+        aria-label={`Ordenar por ${label}${on ? `, agora ${sort.dir === 'asc' ? 'crescente' : 'decrescente'}` : ''}`}
+        className={cx('flex w-fit cursor-pointer items-center gap-1 px-1 text-left hover:bg-hover hover:text-hover-ink', on ? 'font-bold text-ink' : 'text-muted')}
+      >
+        {label}
+        <span aria-hidden="true" className="w-3 text-[10px] text-link">{on ? (sort.dir === 'asc' ? '▲' : '▼') : ''}</span>
+      </button>
+    )
+  }
+  return (
+    <div className="hidden pr-12 pb-1 text-xs sm:block">
+      <div className={cx(COLS, 'px-4 [&>*:first-child]:ml-3')}>
+        {col('name', 'nome')}
+        {col('level', 'nível')}
+        {col('path', 'pasta')}
+      </div>
+    </div>
+  )
+}
+
 // A linha não é clicável: as ações ficam só nos três pontinhos.
-function UserRow({ user: u, isMe, locked, actions }: { user: User; isMe: boolean; locked: boolean; actions: RowAction[] }) {
+function UserRow({ user: u, isMe, isCentral, locked, actions }: { user: User; isMe: boolean; isCentral: boolean; locked: boolean; actions: RowAction[] }) {
   return (
     <li className="flex items-center gap-2 pr-2">
       <div
         aria-description={locked ? 'Só um superadmin pode alterar esta conta.' : undefined}
-        className="flex min-w-0 flex-1 flex-col gap-1 px-4 py-3 sm:flex-row sm:items-center sm:gap-4"
+        className={cx('flex min-w-0 flex-1 flex-col gap-1 px-4 py-3', COLS)}
       >
-        <span className="flex min-w-0 items-center gap-2 sm:w-56 sm:flex-none">
+        <span className="flex min-w-0 items-center gap-2">
           {/* ">" marca a sua conta; a coluna existe em todas as linhas para os nomes ficarem alinhados */}
-          <span aria-hidden="true" className="w-2 shrink-0 font-bold text-link">{isMe ? '>' : ''}</span>
-          <span className="truncate font-bold" title={u.username}>{u.username}</span>
-          {isMe && <span className="sr-only">(você)</span>}
+          <span className="w-2 shrink-0 font-bold text-link">
+            {isMe && <Tip text="Esta é a sua conta, a que está logada agora." label="Sua conta">{'>'}</Tip>}
+          </span>
+          <span className="min-w-0">
+            <span className="flex items-center gap-2">
+              <span className="truncate font-bold" title={u.username}>{u.username}</span>
+              {isCentral && <Badge>central</Badge>}
+            </span>
+            {u.email && <span className="flex min-w-0 items-center gap-1.5 text-xs text-muted"><IconMail className="size-3 shrink-0" aria-label="Email" /><span className="truncate">{u.email}</span></span>}
+          </span>
         </span>
-        <span className="flex min-w-0 flex-1 flex-wrap items-center gap-x-4 gap-y-1 text-sm text-muted">
-          <span className="flex items-center gap-1.5"><IconShield className="size-3.5" aria-label="Papel" /><Badge tone={u.custom ? 'neutral' : ROLE_TONE[u.role]}>{u.custom ? 'Personalizado' : ROLE_LABEL[u.role]}</Badge></span>
-          {u.email && <span className="flex min-w-0 items-center gap-1.5"><IconMail className="size-3.5 shrink-0" aria-label="Email" /><span className="truncate">{u.email}</span></span>}
-          {u.root_path && <span className="flex min-w-0 items-center gap-1.5"><IconFolder className="size-3.5 shrink-0" aria-label="Pasta raiz" /><span className="truncate font-mono text-xs">{u.root_path}</span></span>}
+        <span className="flex items-center gap-1.5 text-sm"><IconShield className="size-3.5 text-muted" aria-label="Nível" /><Badge tone={u.custom ? 'neutral' : ROLE_TONE[u.role]}>{u.custom ? 'Personalizado' : ROLE_LABEL[u.role]}</Badge></span>
+        <span className="flex min-w-0 items-center gap-1.5 text-sm text-muted">
+          {u.root_path && <><IconFolder className="size-3.5 shrink-0" aria-label="Pasta raiz" /><span className="truncate font-mono text-xs">{u.root_path}</span></>}
         </span>
       </div>
       <RowMenu label={`Opções de ${u.username}`} actions={actions} />
