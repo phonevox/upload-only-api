@@ -5,14 +5,15 @@ import { useResource } from '../useResource'
 import { Badge, Button, Checkbox, cx, Tip, ConfirmDialog, Dialog, Empty, ErrorState, Field, Input, PageHeader, PullToRefresh, RefreshButton, RowMenu, Select, Skeleton, useToast, type RowAction, SearchInput } from '../ui/ui'
 import { can, choicesFor, defaultPermissions, DEPENDS_ON, PERMISSION_GROUPS, PERMISSIONS, PRESETS, presetOf, withDependencies, type Permission } from '../permissions'
 import { IconFolder, IconMail, IconPlus, IconShield } from '../ui/icons'
-import { sortUsers, type SortDir, type UserSortKey } from '../userSort'
+import { levelOf, sortUsers, type Level, type SortDir, type UserSortKey } from '../userSort'
 import { TokenDialog } from './Centrais'
 
 /** Nome de central a partir do usuário: a central só aceita minúsculas, números e - ("clinica_ad" vira "clinica-ad"). */
 const centralName = (username: string) => username.toLowerCase().replace(/[^a-z0-9-]+/g, '-').replace(/^-+|-+$/g, '')
 
 const ROLE_LABEL: Record<Role, string> = { user: 'Usuário', admin: 'Admin', superadmin: 'Superadmin' }
-const ROLE_TONE = { user: 'neutral', admin: 'accent', superadmin: 'warning' } as const
+// usuário comum é o normal: sem fundo. Admin, superadmin e personalizado se destacam.
+const ROLE_TONE = { user: 'neutral', admin: 'solid-accent', superadmin: 'warning' } as const
 
 export function UsersPage() {
   const { user: me } = useAuth()
@@ -23,6 +24,7 @@ export function UsersPage() {
   const [removing, setRemoving] = useState<User | null>(null)
   const [removePending, setRemovePending] = useState(false)
   const [sort, setSort] = useState<{ key: UserSortKey; dir: SortDir }>({ key: 'name', dir: 'asc' })
+  const [level, setLevel] = useState<Level | ''>('')
   // provisório: converter conta de usuário (modelo antigo das centrais) em central
   const centrals = useResource<{ data: ServiceAccount[] }>(can(me, 'panel.view') ? '/v1/service-accounts' : null)
   const centralNames = useMemo(() => new Set((centrals.data?.data ?? []).map((c) => c.name)), [centrals.data])
@@ -41,7 +43,9 @@ export function UsersPage() {
 
   const needle = q.trim().toLowerCase()
   const list = sortUsers(
-    (users.data?.data ?? []).filter((u) => !needle || [u.username, u.email ?? '', u.root_path ?? ''].some((v) => v.toLowerCase().includes(needle))),
+    (users.data?.data ?? [])
+      .filter((u) => !level || levelOf(u) === level)
+      .filter((u) => !needle || [u.username, u.email ?? '', u.root_path ?? ''].some((v) => v.toLowerCase().includes(needle))),
     sort.key, sort.dir,
   )
   // mesma coluna inverte; coluna nova começa no sentido mais útil (nível: maior primeiro)
@@ -100,12 +104,23 @@ export function UsersPage() {
             {can(me, 'users.create') && <Button variant="primary" onClick={() => setEditing('new')}><IconPlus /> Novo usuário</Button>}
           </>
         }
-        below={users.data && users.data.data.length > 0 && <SearchInput aria-label="Buscar usuário" placeholder="Buscar por nome, email ou pasta…" value={q} onValue={setQ} className="sm:max-w-sm" />}
+        below={users.data && users.data.data.length > 0 && (
+          <div className="flex flex-col gap-2 sm:flex-row">
+            <SearchInput aria-label="Buscar usuário" placeholder="Buscar por nome, email ou pasta…" value={q} onValue={setQ} className="sm:max-w-sm" />
+            <Select aria-label="Filtrar por nível" value={level} onChange={(e) => setLevel(e.target.value as Level | '')} className="sm:max-w-48">
+              <option value="">Todos os níveis</option>
+              <option value="user">{ROLE_LABEL.user}</option>
+              <option value="admin">{ROLE_LABEL.admin}</option>
+              <option value="superadmin">{ROLE_LABEL.superadmin}</option>
+              <option value="custom">Personalizado</option>
+            </Select>
+          </div>
+        )}
       />
 
       {users.loading ? <Skeleton rows={4} /> : users.error ? <ErrorState error={users.error} onRetry={() => void users.reload()} /> : list.length === 0 ? (
-        needle ? (
-          <Empty title={`Nenhum usuário com “${q.trim()}”`} action={<Button onClick={() => setQ('')}>Limpar busca</Button>} />
+        needle || level ? (
+          <Empty title="Nenhum usuário com esse filtro" action={<Button onClick={() => { setQ(''); setLevel('') }}>Limpar filtros</Button>} />
         ) : (
           <Empty title="Nenhum usuário" action={can(me, 'users.create') && <Button variant="primary" onClick={() => setEditing('new')}>Criar usuário</Button>} />
         )
@@ -193,12 +208,13 @@ function UserRow({ user: u, isMe, isCentral, locked, actions }: { user: User; is
               <span className="truncate font-bold" title={u.username}>{u.username}</span>
               {isCentral && <Badge>central</Badge>}
             </span>
-            {u.email && <span className="flex min-w-0 items-center gap-1.5 text-xs text-muted"><IconMail className="size-3 shrink-0" aria-label="Email" /><span className="truncate">{u.email}</span></span>}
           </span>
         </span>
-        <span className="flex items-center gap-1.5 text-sm"><IconShield className="size-3.5 text-muted" aria-label="Nível" /><Badge tone={u.custom ? 'neutral' : ROLE_TONE[u.role]}>{u.custom ? 'Personalizado' : ROLE_LABEL[u.role]}</Badge></span>
-        <span className="flex min-w-0 items-center gap-1.5 text-sm text-muted">
-          {u.root_path && <><IconFolder className="size-3.5 shrink-0" aria-label="Pasta raiz" /><span className="truncate font-mono text-xs">{u.root_path}</span></>}
+        <span className="flex items-center gap-1.5 text-sm"><IconShield className="size-3.5 text-muted" aria-label="Nível" /><Badge tone={u.custom ? 'solid-hover' : ROLE_TONE[u.role]}>{u.custom ? 'Personalizado' : ROLE_LABEL[u.role]}</Badge></span>
+        {/* pasta e email na mesma linha: todas as linhas ficam com a mesma altura */}
+        <span className="flex min-w-0 items-center gap-x-4 text-sm text-muted">
+          {u.root_path && <span className="flex min-w-0 items-center gap-1.5"><IconFolder className="size-3.5 shrink-0" aria-label="Pasta raiz" /><span className="truncate font-mono text-xs">{u.root_path}</span></span>}
+          {u.email && <span className="flex min-w-0 items-center gap-1.5"><IconMail className="size-3.5 shrink-0" aria-label="Email" /><span className="truncate">{u.email}</span></span>}
         </span>
       </div>
       <RowMenu label={`Opções de ${u.username}`} actions={actions} />

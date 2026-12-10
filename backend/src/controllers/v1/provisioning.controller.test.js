@@ -18,6 +18,7 @@ const { db, table } = vi.hoisted(() => {
     update: async ({ where, data }) => {
       const row = finder(get)(where);
       if (!row) throw notFound();
+      if (data.name && get().some((r) => r !== row && r.name === data.name)) throw Object.assign(new Error("unique"), { code: "P2002" });
       return Object.assign(row, data);
     },
     delete: async ({ where }) => {
@@ -92,6 +93,21 @@ describe("/v1/provisioning-keys (painel)", () => {
   it("nome repetido: 409", async () => {
     await newKey();
     expect((await keys("POST", "", admin, { name: "tecnicos" })).statusCode).toBe(409);
+  });
+
+  it("edita nome e descrição; nome repetido dá 409", async () => {
+    const { key, token } = await newKey();
+    await newKey("outra");
+    const res = await keys("PATCH", `/${key.id}`, admin, { name: "equipe-tecnica", description: "instalação" });
+    expect(res.statusCode).toBe(200);
+    expect(res.json()).toMatchObject({ name: "equipe-tecnica", description: "instalação" });
+    expect(res.json()).not.toHaveProperty("tokenHash");
+    expect(audited("service.key.update")[0]).toMatchObject({ actor: "boss", target: "equipe-tecnica", ok: true });
+    // o token continua o mesmo
+    expect((await provision(token)).json().account.createdBy).toBe("prv:equipe-tecnica");
+    expect((await keys("PATCH", `/${key.id}`, admin, { name: "outra" })).statusCode).toBe(409);
+    expect((await keys("PATCH", `/${key.id}`, viewer, { description: "x" })).statusCode).toBe(403);
+    expect((await keys("PATCH", `/${key.id}`, admin, { tokenHash: "x" })).statusCode).toBe(400);
   });
 
   it("revoga e apaga", async () => {

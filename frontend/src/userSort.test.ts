@@ -29,3 +29,14 @@ describe('sortUsers', () => {
     expect(names(list)).toEqual(before)
   })
 })
+
+import { levelOf } from './userSort'
+
+describe('levelOf (filtro de nível)', () => {
+  it('personalizado vence o papel; senão vale o papel', () => {
+    expect(levelOf({ role: 'user', custom: false } as never)).toBe('user')
+    expect(levelOf({ role: 'admin', custom: false } as never)).toBe('admin')
+    expect(levelOf({ role: 'superadmin', custom: false } as never)).toBe('superadmin')
+    expect(levelOf({ role: 'user', custom: true } as never)).toBe('custom')
+  })
+})

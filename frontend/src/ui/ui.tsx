@@ -91,7 +91,7 @@ export function Checkbox({ label, hint, tip, help, ...p }: InputHTMLAttributes<H
  * Balão ancorado num elemento: aparece no hover e no foco do teclado; o texto também é lido
  * pelo leitor de tela. Vai para a camada de cima (Popover API), então diálogo com rolagem não corta.
  */
-export function Tip({ text, children, label, className, id }: { text: string; children: ReactNode; label?: string; className?: string; id?: string }) {
+export function Tip({ text, children, label, className, id, onlyIfClipped }: { text: string; children: ReactNode; label?: string; className?: string; id?: string; onlyIfClipped?: boolean }) {
   const ownId = useId().replace(/:/g, '')
   const tipId = id ?? `tip-${ownId}`
   const anchor = useRef<HTMLSpanElement>(null)
@@ -99,6 +99,8 @@ export function Tip({ text, children, label, className, id }: { text: string; ch
   const show = () => {
     const a = anchor.current, t = tip.current
     if (!a || !t) return
+    // texto que coube inteiro não precisa de balão
+    if (onlyIfClipped && a.scrollWidth <= a.clientWidth) return
     if (!t.matches(':popover-open')) t.showPopover()
     const r = a.getBoundingClientRect()
     const below = r.bottom + 6 + t.offsetHeight <= window.innerHeight
@@ -122,12 +124,17 @@ export function Tip({ text, children, label, className, id }: { text: string; ch
       >
         {children}
       </span>
-      <span ref={tip} id={tipId} role="tooltip" popover="manual" className="pointer-events-none fixed m-0 w-max max-w-64 border-0 bg-ink px-2.5 py-1.5 text-xs font-normal text-bg">
+      <span ref={tip} id={tipId} role="tooltip" popover="manual" className="pointer-events-none fixed m-0 w-max max-w-80 border-0 bg-ink px-2.5 py-1.5 text-xs font-normal break-words text-bg">
         {text}
       </span>
     </>
   )
 }
+
+/** Texto que corta com "…" na largura da coluna; o valor inteiro aparece num balão (hover ou toque). */
+export const Clip = ({ text, className }: { text: string; className?: string }) => (
+  <Tip text={text} onlyIfClipped className={cx('block min-w-0 truncate', className)}>{text}</Tip>
+)
 
 /** [?] com balão de ajuda (Tip). */
 export const Help = ({ id, text }: { id?: string; text: string }) => (
@@ -203,13 +210,16 @@ export function Parts({ children }: { children: ReactNode }) {
 
 // ---------- Selo ----------
 // warning tem fundo (destaque, ex.: simulação); caution é só o texto amarelo (um status, ex.: interrompida)
-type Tone = 'neutral' | 'accent' | 'success' | 'warning' | 'caution' | 'danger'
+type Tone = 'neutral' | 'accent' | 'success' | 'warning' | 'caution' | 'danger' | 'solid-accent' | 'solid-hover'
 const TONES: Record<Tone, string> = {
   neutral: 'text-muted',
   accent: 'text-link',
   success: 'text-success',
   warning: 'bg-warning px-1.5 text-[#141414]',
   caution: 'text-warning-ink',
+  // fundo cheio com a cor do tema (ex.: nível da conta no painel)
+  'solid-accent': 'bg-accent px-1.5 text-accent-ink',
+  'solid-hover': 'bg-hover px-1.5 text-hover-ink',
   danger: 'text-danger',
 }
 export const Badge = ({ tone = 'neutral', children }: { tone?: Tone; children: ReactNode }) => (

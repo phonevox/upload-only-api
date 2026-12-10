@@ -4,8 +4,9 @@ import { can } from '../permissions'
 import { api, ApiError, errorText, type ProvisioningKey } from '../api'
 import { formatDateTime, formatRelative } from '../format'
 import { useResource } from '../useResource'
+import { hasSecret, NO_SECRET_MESSAGE } from '../secrets'
 import { IconPlus } from '../ui/icons'
-import { Badge, Button, ConfirmDialog, Dialog, Empty, ErrorState, Field, Input, PageHeader, PullToRefresh, RefreshButton, RowMenu, Skeleton, useToast } from '../ui/ui'
+import { Badge, Button, ConfirmDialog, Dialog, Empty, ErrorState, Field, Input, PageHeader, PullToRefresh, RefreshButton, RowMenu, Skeleton, useToast, Clip } from '../ui/ui'
 
 type Issued = { key: ProvisioningKey; token: string }
 type Confirm = { kind: 'revoke' | 'delete'; key: ProvisioningKey }
@@ -20,7 +21,7 @@ export function ChavesPage() {
   const list = useResource<{ data: ProvisioningKey[] }>('/v1/provisioning-keys')
   const canOperate = can(useAuth().user, 'panel.operate')
   const toast = useToast()
-  const [creating, setCreating] = useState(false)
+  const [editing, setEditing] = useState<ProvisioningKey | 'new' | null>(null)
   const [issued, setIssued] = useState<Issued | null>(null)
   const [confirm, setConfirm] = useState<Confirm | null>(null)
   const [pending, setPending] = useState(false)
@@ -48,14 +49,14 @@ export function ChavesPage() {
         description="O técnico usa uma chave na central para ela criar a própria conta. A chave só cria centrais: não entra no painel nem manda backup."
         actions={<>
           <RefreshButton onClick={() => void list.reload()} pending={list.loading} />
-          {canOperate && <Button variant="primary" onClick={() => setCreating(true)}><IconPlus /> Nova chave</Button>}
+          {canOperate && <Button variant="primary" onClick={() => setEditing('new')}><IconPlus /> Nova chave</Button>}
         </>}
       />
 
       {list.loading ? <Skeleton rows={3} /> : list.error ? (
         <ErrorState error={list.error} onRetry={() => void list.reload()} />
       ) : rows.length === 0 ? (
-        <Empty title="Nenhuma chave ainda" action={canOperate && <Button onClick={() => setCreating(true)}>criar a primeira</Button>}>
+        <Empty title="Nenhuma chave ainda" action={canOperate && <Button onClick={() => setEditing('new')}>criar a primeira</Button>}>
           Sem chave, as centrais só são criadas aqui no painel, e o técnico cola o token delas no pvx.
         </Empty>
       ) : (
@@ -65,9 +66,9 @@ export function ChavesPage() {
             <tbody>
               {rows.map((k) => (
                 <tr key={k.id}>
-                  <td className="whitespace-nowrap">
-                    <b>{k.name}</b> {k.revokedAt && <Badge tone="danger">revogada</Badge>}
-                    {k.description && <span className="block text-xs text-muted">{k.description}</span>}
+                  <td className="max-w-72">
+                    <span className="flex items-center gap-2 whitespace-nowrap"><Clip text={k.name} className="font-bold" /> {k.revokedAt && <Badge tone="danger">revogada</Badge>}</span>
+                    {k.description && <Clip text={k.description} className="text-xs text-muted" />}
                   </td>
                   <td className="font-mono whitespace-nowrap text-muted">uoe_prv_{k.tokenPrefix}…</td>
                   <td className="whitespace-nowrap text-muted" title={formatDateTime(k.createdAt)}>{k.createdBy}</td>
@@ -78,6 +79,7 @@ export function ChavesPage() {
                     {canOperate && <RowMenu
                       label={`Ações de ${k.name}`}
                       actions={[
+                        { label: 'Editar', onSelect: () => setEditing(k) },
                         ...(k.revokedAt ? [] : [{ label: 'Revogar', onSelect: () => setConfirm({ kind: 'revoke', key: k }), danger: true }]),
                         { label: 'Apagar', onSelect: () => setConfirm({ kind: 'delete', key: k }), danger: true },
                       ]}
@@ -90,7 +92,18 @@ export function ChavesPage() {
         </div>
       )}
 
-      {creating && <KeyForm onClose={() => setCreating(false)} onSaved={(r) => { setCreating(false); setIssued(r); void list.reload({ silent: true }) }} />}
+      {editing && (
+        <KeyForm
+          keyToEdit={editing === 'new' ? null : editing}
+          onClose={() => setEditing(null)}
+          onSaved={(r) => {
+            setEditing(null)
+            if ('token' in r) setIssued(r)
+            else toast(`${r.name} salva.`)
+            void list.reload({ silent: true })
+          }}
+        />
+      )}
 
       {confirm && (
         <ConfirmDialog open title={CONFIRM[confirm.kind].title} confirmLabel={CONFIRM[confirm.kind].label} pending={pending} onCancel={() => setConfirm(null)} onConfirm={() => void act(confirm)}>
@@ -123,9 +136,10 @@ function KeyTokenDialog({ issued, onClose }: { issued: Issued; onClose: () => vo
   )
 }
 
-function KeyForm({ onClose, onSaved }: { onClose: () => void; onSaved: (r: Issued) => void }) {
-  const [name, setName] = useState('')
-  const [description, setDescription] = useState('')
+function KeyForm({ keyToEdit, onClose, onSaved }: { keyToEdit: ProvisioningKey | null; onClose: () => void; onSaved: (r: Issued | ProvisioningKey) => void }) {
+  const isNew = !keyToEdit
+  const [name, setName] = useState(keyToEdit?.name ?? '')
+  const [description, setDescription] = useState(keyToEdit?.description ?? '')
   const [errors, setErrors] = useState<Record<string, string>>({})
   const [formError, setFormError] = useState<string | null>(null)
   const [pending, setPending] = useState(false)
@@ -134,12 +148,16 @@ function KeyForm({ onClose, onSaved }: { onClose: () => void; onSaved: (r: Issue
     e.preventDefault()
     const errs: Record<string, string> = {}
     if (!/^[a-z0-9][a-z0-9-]{1,63}$/.test(name)) errs.name = 'Use letras minúsculas, números e -, com pelo menos 2 caracteres.'
+    if (hasSecret(description)) errs.description = NO_SECRET_MESSAGE
     setErrors(errs)
     if (Object.keys(errs).length) return
     setPending(true)
     setFormError(null)
     try {
-      onSaved(await api<Issued>('/v1/provisioning-keys', { method: 'POST', json: { name, description: description.trim() || null } }))
+      const json = { name, description: description.trim() || null }
+      onSaved(isNew
+        ? await api<Issued>('/v1/provisioning-keys', { method: 'POST', json })
+        : await api<ProvisioningKey>(`/v1/provisioning-keys/${keyToEdit.id}`, { method: 'PATCH', json }))
     } catch (err) {
       if (err instanceof ApiError) setErrors(err.fields)
       setFormError(errorText(err))
@@ -152,11 +170,11 @@ function KeyForm({ onClose, onSaved }: { onClose: () => void; onSaved: (r: Issue
     <Dialog
       open
       onClose={onClose}
-      title="nova chave de provisionamento"
-      footer={<><Button onClick={onClose}>cancelar</Button><Button variant="primary" type="submit" form="key-form" pending={pending}>criar e ver a chave</Button></>}
+      title={isNew ? 'nova chave de provisionamento' : `editar ${keyToEdit.name}`}
+      footer={<><Button onClick={onClose}>cancelar</Button><Button variant="primary" type="submit" form="key-form" pending={pending}>{isNew ? 'criar e ver a chave' : 'salvar'}</Button></>}
     >
       <form id="key-form" onSubmit={submit} noValidate className="flex flex-col gap-4">
-        <Field label="Nome" error={errors.name} help="Letras minúsculas, números e -. Aparece na auditoria como quem criou cada central.">
+        <Field label="Nome" error={errors.name} help="Letras minúsculas, números e -. Aparece na auditoria como quem criou cada central; trocar o nome não muda a chave.">
           {(f) => <Input id={f.id} aria-describedby={f.describedBy} aria-invalid={f.invalid} value={name} onChange={(e) => setName(e.target.value)} placeholder="ex.: tecnicos" className="font-mono" spellCheck={false} autoComplete="off" />}
         </Field>
         <Field label="Descrição (opcional)" error={errors.description}>

@@ -1,8 +1,8 @@
-import { createProvisioningKeySchema } from "../../schemas/v1/provisioning.schema.js";
+import { createProvisioningKeySchema, updateProvisioningKeySchema } from "../../schemas/v1/provisioning.schema.js";
 import { createServiceAccountSchema } from "../../schemas/v1/service-account.schema.js";
 import { generateProvisioningToken, generateServiceToken } from "../../services/v1/service-accounts/token.js";
 import { prisma } from "../../prisma/client.js";
-import { auditReq } from "../../services/v1/audit/request.js";
+import { auditReq, diff } from "../../services/v1/audit/request.js";
 
 const NOT_FOUND = { error: "Chave de provisionamento não encontrada." };
 const DUPLICATE_KEY = { error: "Já existe uma chave com esse nome." };
@@ -49,6 +49,22 @@ export async function createProvisioningKey(req, res) {
         }
         throw err;
     }
+}
+
+export async function updateProvisioningKey(req, res) {
+    const parsed = updateProvisioningKeySchema.safeParse(req.body ?? {});
+    if (!parsed.success) return res.status(400).send({ error: parsed.error.format() });
+    return byId(req, res, async (id) => {
+        const before = { ...(await prisma.provisioningKey.findUnique({ where: { id } })) };
+        try {
+            const key = await prisma.provisioningKey.update({ where: { id }, data: parsed.data });
+            auditReq(req, 'service.key.update', { target: key.name, details: { changes: diff(before, parsed.data) } });
+            return res.send(view(key));
+        } catch (err) {
+            if (err?.code === "P2002") return res.status(409).send(DUPLICATE_KEY);
+            throw err;
+        }
+    });
 }
 
 export async function revokeProvisioningKey(req, res) {
