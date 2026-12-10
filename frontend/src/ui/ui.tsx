@@ -1,5 +1,6 @@
 import { Children, createContext, Fragment, useCallback, useContext, useEffect, useId, useRef, useState, type ReactNode, type ButtonHTMLAttributes, type InputHTMLAttributes, type SelectHTMLAttributes } from 'react'
 import { IconArrowDown, IconPlus, IconRefresh } from './icons'
+import { navigate } from '../router'
 
 const cx = (...c: (string | false | null | undefined)[]) => c.filter(Boolean).join(' ')
 
@@ -682,7 +683,7 @@ export type PageSection = { id: string; label: string; node: ReactNode }
 
 /**
  * Página com seções: título, uma barra de seções presa no topo (marca a seção em que você está)
- * e as seções uma embaixo da outra. `base` + id dá o link de cada seção (#/contas/centrais), e `current`
+ * e as seções uma embaixo da outra. `base` + id dá o link de cada seção (/accounts/centrals), e `current`
  * vem da rota: abrir esse link rola até a seção.
  */
 export function SectionedPage({ title, base, current, sections }: { title: string; base: string; current?: string; sections: PageSection[] }) {
@@ -694,7 +695,7 @@ export function SectionedPage({ title, base, current, sections }: { title: strin
     setActive(id)
   }, [])
 
-  // link direto (#/contas/centrais) ou troca de seção pela rota: rola até ela
+  // link direto (/accounts/centrals) ou troca de seção pela rota: rola até ela
   useEffect(() => { if (current) go(current, false) }, [current, go])
 
   // marca a seção que está na faixa de cima da tela
@@ -718,10 +719,15 @@ export function SectionedPage({ title, base, current, sections }: { title: strin
         {sections.map((s) => (
           <a
             key={s.id}
-            href={`#${base}/${s.id}`}
+            href={`${base}/${s.id}`}
             aria-current={active === s.id ? 'location' : undefined}
-            // mesmo hash não dispara hashchange: rola aqui também
-            onClick={() => go(s.id, true)}
+            // troca o endereço sem empilhar histórico nem voltar ao topo, e rola até a seção
+            onClick={(e) => {
+              if (e.metaKey || e.ctrlKey || e.shiftKey || e.button !== 0) return
+              e.preventDefault()
+              navigate(`${base}/${s.id}`, { replace: true })
+              go(s.id, true)
+            }}
             className={segItemCls(active === s.id)}
           >
             {s.label}

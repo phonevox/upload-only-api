@@ -1,7 +1,8 @@
 // Título da aba do navegador: "<onde estou> · uoe". Seção de página com seções vem antes da página.
+const PAGES: Record<string, string> = { rotator: 'rotator', accounts: 'contas', audit: 'auditoria', settings: 'config', about: 'sobre' }
 const SECTIONS: Record<string, string> = {
-  usuarios: 'usuários', centrais: 'centrais', chaves: 'chaves',
-  retencao: 'retenção', alertas: 'alertas', aparencia: 'aparência',
+  users: 'usuários', centrals: 'centrais', keys: 'chaves',
+  retention: 'retenção', alerts: 'alertas', appearance: 'aparência',
 }
 const join = (...parts: string[]) => [...parts, 'uoe'].join(' · ')
 
@@ -11,10 +12,6 @@ export function pageTitle(route: string[] | null): string {
   const [page, sub] = route
   if (!page) return join('index')
   if (page === 'runs' && sub) return join(`execução ${sub}`)
-  if (page === 'users') return join(SECTIONS.usuarios, 'contas')
-  if (page === 'centrais') return join(SECTIONS.centrais, 'contas')
-  if (page === 'aparencia') return join(SECTIONS.aparencia, 'config')
-  if (page === 'contas' || page === 'config') return sub && SECTIONS[sub] ? join(SECTIONS[sub], page) : join(page)
-  if (['rotator', 'auditoria', 'sobre'].includes(page)) return join(page)
-  return join('não encontrada')
+  if (!PAGES[page]) return join('não encontrada')
+  return sub && SECTIONS[sub] ? join(SECTIONS[sub], PAGES[page]) : join(PAGES[page])
 }

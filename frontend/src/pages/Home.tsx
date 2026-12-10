@@ -48,7 +48,7 @@ function Summary({ s, c }: { s: RotatorStatus; c: RotatorConfig | undefined }) {
           <Row k="agendamento">
             <Parts>
               {!c ? '—' : c.schedulerEnabled ? describeCron(c.cronSchedule) : <span className="text-muted">desligado, só manual</span>}
-              <a className={link} href={href('/config/retencao')}>alterar →</a>
+              <a className={link} href={href('/settings/retention')}>alterar →</a>
             </Parts>
           </Row>
           <Row k="retenção">{c ? <Parts>{plural(c.rotatePeriodDays, 'dia', 'dias')}{folders(c)}</Parts> : '—'}</Row>
@@ -150,7 +150,7 @@ export function HomePage() {
       </section>}
 
       {can(user, 'panel.audit') && <section>
-        <H2 more="/auditoria">atividade recente</H2>
+        <H2 more="/audit">atividade recente</H2>
         <RecentActivity />
       </section>}
     </div>

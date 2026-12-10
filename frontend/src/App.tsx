@@ -18,10 +18,10 @@ import { AuditPage } from './pages/Audit'
 const NAV: { path: string; label: string; match: (r: string[]) => boolean; needs?: Permission[] }[] = [
   { path: '/', label: 'index', match: (r: string[]) => r.length === 0 },
   { path: '/rotator', label: 'rotator', match: (r: string[]) => r[0] === 'rotator' || r[0] === 'runs', needs: ['panel.view'] },
-  { path: '/contas', label: 'contas', match: (r: string[]) => ['contas', 'users', 'centrais'].includes(r[0]), needs: ['users.list', 'panel.view'] },
-  { path: '/auditoria', label: 'auditoria', match: (r: string[]) => r[0] === 'auditoria', needs: ['panel.audit'] },
-  { path: '/config', label: 'config', match: (r: string[]) => ['config', 'aparencia'].includes(r[0]) },
-  { path: '/sobre', label: 'sobre', match: (r: string[]) => r[0] === 'sobre' },
+  { path: '/accounts', label: 'contas', match: (r: string[]) => r[0] === 'accounts', needs: ['users.list', 'panel.view'] },
+  { path: '/audit', label: 'auditoria', match: (r: string[]) => r[0] === 'audit', needs: ['panel.audit'] },
+  { path: '/settings', label: 'config', match: (r: string[]) => r[0] === 'settings' },
+  { path: '/about', label: 'sobre', match: (r: string[]) => r[0] === 'about' },
 ]
 
 const MODE_LABEL = { system: 'sistema', dark: 'escuro', light: 'claro' } as const
@@ -50,14 +50,10 @@ export function App() {
   if (route.length === 0) page = <HomePage />
   else if (route[0] === 'rotator') page = <RotatorPage />
   else if (route[0] === 'runs' && route[1]) page = <RunPage id={route[1]} />
-  else if (route[0] === 'config') page = <ConfigPage section={route[1]} />
-  else if (route[0] === 'contas') page = <ContasPage section={route[1]} />
-  // endereços antigos continuam abrindo a seção certa
-  else if (route[0] === 'users') page = <ContasPage section="usuarios" />
-  else if (route[0] === 'centrais') page = <ContasPage section="centrais" />
-  else if (route[0] === 'aparencia') page = <ConfigPage section="aparencia" />
-  else if (route[0] === 'auditoria') page = <AuditPage />
-  else if (route[0] === 'sobre') page = <AboutPage />
+  else if (route[0] === 'settings') page = <ConfigPage section={route[1]} />
+  else if (route[0] === 'accounts') page = <ContasPage section={route[1]} />
+  else if (route[0] === 'audit') page = <AuditPage />
+  else if (route[0] === 'about') page = <AboutPage />
   else page = <Empty title="Página não encontrada" action={<a className="link" href={href('/')}>[ir para o início]</a>} />
 
   const mode = MODE_LABEL[active.mode]

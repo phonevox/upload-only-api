@@ -79,7 +79,7 @@ Só admin e superadmin entram. **Cada login invalida o token anterior do mesmo u
 
 ### Contas de serviço (centrais)
 
-Cada central de cliente pode ter uma conta de serviço própria, criada no painel em `#/centrais`. Ela tem um token `uoe_svc_…` que não expira, não é derrubado por login nenhum e só serve para `POST /v1/upload`, sempre dentro da pasta da conta; não entra no painel nem em outra rota. O token aparece uma vez só, ao criar ou ao gerar um novo (o banco guarda apenas o hash). Na central, rode o `pvx autobackup setup` e cole o token.
+Cada central de cliente pode ter uma conta de serviço própria, criada no painel em `/accounts/centrals`. Ela tem um token `uoe_svc_…` que não expira, não é derrubado por login nenhum e só serve para `POST /v1/upload`, sempre dentro da pasta da conta; não entra no painel nem em outra rota. O token aparece uma vez só, ao criar ou ao gerar um novo (o banco guarda apenas o hash). Na central, rode o `pvx autobackup setup` e cole o token.
 
 Revogar bloqueia a central sem apagar a conta, e reativar devolve o mesmo token. As centrais configuradas antes disso, com conta de usuário, continuam funcionando como sempre.
 
@@ -113,7 +113,7 @@ Cada pessoa tem uma lista de permissões, marcada em caixas no formulário de us
 
 ### Auditoria
 
-Tudo o que acontece fica registrado na tabela `AuditEvent` e aparece na aba `#/auditoria` do painel (só admin e superadmin):
+Tudo o que acontece fica registrado na tabela `AuditEvent` e aparece em `/audit` no painel (só admin e superadmin):
 
 - **Pessoas:** contas criadas, editadas e apagadas.
 - **Logins:** os que deram certo e os que falharam.
@@ -126,7 +126,7 @@ O filtro "só falhas" é o jeito rápido de ver se algo saiu do normal. O regist
 
 ### Painel: aparência
 
-Cada usuário escolhe o tema em `#/aparencia`: modo (sistema, escuro ou claro), um preset ou as próprias cores pela regra 60-30-10 (fundo, secundária, destaque) e, no avançado, cada cor separada por tema. Fica salvo na conta (tabela `UserPreference`, rotas `PUT`/`DELETE /v1/users/me/appearance`), então vale em qualquer navegador. Quem nunca escolheu usa o preset padrão, lima + violeta.
+Cada usuário escolhe o tema em `/settings/appearance`: modo (sistema, escuro ou claro), um preset ou as próprias cores pela regra 60-30-10 (fundo, secundária, destaque) e, no avançado, cada cor separada por tema. Fica salvo na conta (tabela `UserPreference`, rotas `PUT`/`DELETE /v1/users/me/appearance`), então vale em qualquer navegador. Quem nunca escolheu usa o preset padrão, uoe.
 
 ## Créditos
 
