@@ -3,7 +3,8 @@ import { api, errorText, type AuditEvent } from '../api'
 import { actionLabel, actionTone, AUDIT_CATEGORIES, formatValue, splitDetails } from '../audit'
 import { formatDateTime, formatRelative } from '../format'
 import { useResource } from '../useResource'
-import { Button, Checkbox, Dialog, Empty, ErrorState, Input, PageHeader, PullToRefresh, RefreshButton, Segmented, Skeleton, useToast, SearchInput, Clip } from '../ui/ui'
+import { nextSort, sortRows, type Sort } from '../sorting'
+import { Button, Checkbox, Dialog, SortTh, Empty, ErrorState, Input, PageHeader, PullToRefresh, RefreshButton, Segmented, Skeleton, useToast, SearchInput, Clip } from '../ui/ui'
 
 type Page = { data: AuditEvent[]; nextCursor: number | null }
 
@@ -41,7 +42,14 @@ export function AuditPage() {
   const generation = useRef(0)
   useEffect(() => { generation.current++; setMore([]) }, [f])
 
-  const rows = [...(first.data?.data ?? []), ...more.flatMap((p) => p.data)]
+  type Col = 'at' | 'who' | 'what' | 'target' | 'ok'
+  const [sort, setSort] = useState<Sort<Col>>({ key: 'at', dir: 'desc' })
+  const by: Record<Col, (e: AuditEvent) => string | number | null> = {
+    at: (e) => Date.parse(e.at), who: (e) => who(e), what: (e) => actionLabel(e.action), target: (e) => e.target, ok: (e) => (e.ok ? 1 : 0),
+  }
+  // ordena o que já foi carregado (a API entrega do mais novo ao mais antigo, em páginas)
+  const onSort = (k: Col) => setSort((s) => nextSort(s, k, k === 'at' ? 'desc' : 'asc'))
+  const rows = sortRows([...(first.data?.data ?? []), ...more.flatMap((p) => p.data)], by[sort.key], sort.dir, (e) => -Date.parse(e.at))
   const next = more.length ? more[more.length - 1].nextCursor : first.data?.nextCursor
   const opened = open === null ? null : rows.find((r) => r.id === open) ?? null
 
@@ -93,7 +101,7 @@ export function AuditPage() {
         <>
           <div className="overflow-x-auto">
             <table className="zebra">
-              <thead><tr><th>quando</th><th>quem</th><th>o que</th><th>alvo</th><th>resultado</th><th><span className="sr-only">detalhes</span></th></tr></thead>
+              <thead><tr><SortTh k="at" label="quando" sort={sort} onSort={onSort} /><SortTh k="who" label="quem" sort={sort} onSort={onSort} /><SortTh k="what" label="o que" sort={sort} onSort={onSort} /><SortTh k="target" label="alvo" sort={sort} onSort={onSort} /><SortTh k="ok" label="resultado" sort={sort} onSort={onSort} /><th><span className="sr-only">detalhes</span></th></tr></thead>
               <tbody>
                 {rows.map((e) => (
                   <tr key={e.id}>

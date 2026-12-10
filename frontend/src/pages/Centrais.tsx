@@ -7,7 +7,10 @@ import { conventionRootPath } from '../rootPath'
 import { hasSecret, NO_SECRET_MESSAGE } from '../secrets'
 import { useResource } from '../useResource'
 import { IconPlus } from '../ui/icons'
-import { Badge, Button, ConfirmDialog, Dialog, Empty, ErrorState, Field, Input, PageHeader, PullToRefresh, RefreshButton, RowMenu, Skeleton, useToast, SearchInput, Clip, cx, Select, Tip } from '../ui/ui'
+import { Badge, Button, ConfirmDialog, Dialog, Empty, ErrorState, Field, Input, PageHeader, PullToRefresh, RefreshButton, RowMenu, Skeleton, useToast, SearchInput, Clip, cx, Select, Tip, SortTh } from '../ui/ui'
+import { nextSort, sortRows, type Sort } from '../sorting'
+// "último backup" crescente: quem nunca enviou e quem está há mais tempo sem enviar vêm primeiro
+const at = (v: string | null) => (v ? Date.parse(v) : null)
 
 type Issued = { account: ServiceAccount; token: string }
 type Confirm = { kind: 'token' | 'revoke' | 'delete'; account: ServiceAccount }
@@ -63,9 +66,14 @@ export function CentraisPage() {
   const ipsOf = useMemo(() => new Map((alerts.data?.multiIp ?? []).map((m) => [m.name, m.ips])), [alerts.data])
   const all = useMemo(() => list.data?.data ?? [], [list.data])
   const needle = q.trim().toLowerCase()
-  const rows = all
+  type Col = 'name' | 'path' | 'used'
+  const [sort, setSort] = useState<Sort<Col>>({ key: 'name', dir: 'asc' })
+  const by: Record<Col, (a: ServiceAccount) => string | number | null> = { name: (a) => labelOf(a), path: (a) => a.root_path, used: (a) => at(a.lastUsedAt) }
+  const onSort = (k: Col) => setSort((s) => nextSort(s, k, 'asc'))
+  const rows = sortRows(all
     .filter((a) => !onlyAlerts || staleNames.has(a.name) || ipsOf.has(a.name))
-    .filter((a) => !needle || [a.name, a.displayName ?? '', a.root_path, a.description ?? ''].some((v) => v.toLowerCase().includes(needle)))
+    .filter((a) => !needle || [a.name, a.displayName ?? '', a.root_path, a.description ?? ''].some((v) => v.toLowerCase().includes(needle))),
+    by[sort.key], sort.dir, (a) => a.name)
   return (
     <PullToRefresh onRefresh={() => list.reload()}>
       <PageHeader
@@ -97,7 +105,7 @@ export function CentraisPage() {
       ) : (
         <div className="overflow-x-auto">
           <table className="zebra">
-            <thead><tr><th>nome</th><th>pasta</th><th>token</th><th>último backup</th><th><span className="sr-only">ações</span></th></tr></thead>
+            <thead><tr><SortTh k="name" label="nome" sort={sort} onSort={onSort} /><SortTh k="path" label="pasta" sort={sort} onSort={onSort} /><th>token</th><SortTh k="used" label="último backup" sort={sort} onSort={onSort} /><th><span className="sr-only">ações</span></th></tr></thead>
             <tbody>
               {rows.map((a) => (
                 <tr key={a.id}>

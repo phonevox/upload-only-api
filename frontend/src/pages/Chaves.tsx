@@ -6,7 +6,9 @@ import { formatDateTime, formatRelative } from '../format'
 import { useResource } from '../useResource'
 import { hasSecret, NO_SECRET_MESSAGE } from '../secrets'
 import { IconPlus } from '../ui/icons'
-import { Badge, Button, ConfirmDialog, Dialog, Empty, ErrorState, Field, Input, PageHeader, PullToRefresh, RefreshButton, RowMenu, Skeleton, useToast, Clip } from '../ui/ui'
+import { Badge, Button, ConfirmDialog, Dialog, Empty, ErrorState, Field, Input, PageHeader, PullToRefresh, RefreshButton, RowMenu, Skeleton, useToast, Clip, SortTh } from '../ui/ui'
+import { nextSort, sortRows, type Sort } from '../sorting'
+const at = (v: string | null) => (v ? Date.parse(v) : null)
 
 type Issued = { key: ProvisioningKey; token: string }
 type Confirm = { kind: 'revoke' | 'delete'; key: ProvisioningKey }
@@ -41,7 +43,11 @@ export function ChavesPage() {
     }
   }
 
-  const rows = list.data?.data ?? []
+  type Col = 'name' | 'by' | 'used'
+  const [sort, setSort] = useState<Sort<Col>>({ key: 'name', dir: 'asc' })
+  const by: Record<Col, (k: ProvisioningKey) => string | number | null> = { name: (k) => k.name, by: (k) => k.createdBy, used: (k) => at(k.lastUsedAt) }
+  const rows = sortRows(list.data?.data ?? [], by[sort.key], sort.dir, (k) => k.name)
+  const onSort = (k: Col) => setSort((s) => nextSort(s, k, k === 'used' ? 'desc' : 'asc'))
   return (
     <PullToRefresh onRefresh={() => list.reload()}>
       <PageHeader
@@ -62,7 +68,7 @@ export function ChavesPage() {
       ) : (
         <div className="overflow-x-auto">
           <table className="zebra">
-            <thead><tr><th>nome</th><th>token</th><th>criada por</th><th>último uso</th><th><span className="sr-only">ações</span></th></tr></thead>
+            <thead><tr><SortTh k="name" label="nome" sort={sort} onSort={onSort} /><th>token</th><SortTh k="by" label="criada por" sort={sort} onSort={onSort} /><SortTh k="used" label="último uso" sort={sort} onSort={onSort} /><th><span className="sr-only">ações</span></th></tr></thead>
             <tbody>
               {rows.map((k) => (
                 <tr key={k.id}>

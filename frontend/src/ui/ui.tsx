@@ -239,6 +239,26 @@ export function UnsavedBar({ dirty, pending, onDiscard, onSave, form }: { dirty:
   )
 }
 
+/**
+ * Cabeçalho de coluna que ordena (mesmo visual da lista de usuários): clicar ordena por ela,
+ * de novo inverte. A coluna ativa fica em negrito com ▲/▼.
+ */
+export function SortTh<K extends string>({ k, label, sort, onSort, className }: { k: K; label: string; sort: { key: K; dir: 'asc' | 'desc' }; onSort: (k: K) => void; className?: string }) {
+  const on = sort.key === k
+  return (
+    <th className={className} aria-sort={on ? (sort.dir === 'asc' ? 'ascending' : 'descending') : 'none'}>
+      <button
+        type="button"
+        onClick={() => onSort(k)}
+        className={cx('-mx-1 inline-flex cursor-pointer items-center gap-1 px-1 hover:bg-hover hover:text-hover-ink', on ? 'font-bold text-ink' : 'text-muted')}
+      >
+        {label}
+        <span aria-hidden="true" className="w-3 text-[10px] text-link">{on ? (sort.dir === 'asc' ? '▲' : '▼') : ''}</span>
+      </button>
+    </th>
+  )
+}
+
 // ---------- Selo ----------
 // warning tem fundo (destaque, ex.: simulação); caution é só o texto amarelo (um status, ex.: interrompida)
 type Tone = 'neutral' | 'accent' | 'success' | 'warning' | 'caution' | 'danger' | 'solid-accent' | 'solid-hover'
