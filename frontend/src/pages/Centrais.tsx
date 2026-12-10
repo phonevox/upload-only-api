@@ -7,7 +7,7 @@ import { conventionRootPath } from '../rootPath'
 import { hasSecret, NO_SECRET_MESSAGE } from '../secrets'
 import { useResource } from '../useResource'
 import { IconPlus } from '../ui/icons'
-import { Badge, Button, ConfirmDialog, Dialog, Empty, ErrorState, Field, Input, PageHeader, PullToRefresh, RefreshButton, RowMenu, Skeleton, useToast, SearchInput, Clip, cx, Select, Tip, SortTh } from '../ui/ui'
+import { Badge, Button, ConfirmDialog, Dialog, Empty, ErrorState, Field, Input, PageHeader, PullToRefresh, RefreshButton, RowMenu, Skeleton, useToast, SearchInput, Clip, cx, Select, Tip, SortTh, usePaged, Status } from '../ui/ui'
 import { nextSort, sortRows, type Sort } from '../sorting'
 // "último backup" crescente: quem nunca enviou e quem está há mais tempo sem enviar vêm primeiro
 const at = (v: string | null) => (v ? Date.parse(v) : null)
@@ -66,14 +66,16 @@ export function CentraisPage() {
   const ipsOf = useMemo(() => new Map((alerts.data?.multiIp ?? []).map((m) => [m.name, m.ips])), [alerts.data])
   const all = useMemo(() => list.data?.data ?? [], [list.data])
   const needle = q.trim().toLowerCase()
-  type Col = 'name' | 'path' | 'used'
-  const [sort, setSort] = useState<Sort<Col>>({ key: 'name', dir: 'asc' })
-  const by: Record<Col, (a: ServiceAccount) => string | number | null> = { name: (a) => labelOf(a), path: (a) => a.root_path, used: (a) => at(a.lastUsedAt) }
-  const onSort = (k: Col) => setSort((s) => nextSort(s, k, 'asc'))
+  type Col = 'name' | 'status' | 'path' | 'used'
+  const INITIAL: Sort<Col> = { key: 'name', dir: 'asc' }
+  const [sort, setSort] = useState(INITIAL)
+  const by: Record<Col, (a: ServiceAccount) => string | number | null> = { name: (a) => labelOf(a), status: (a) => (a.revokedAt ? 1 : 0), path: (a) => a.root_path, used: (a) => at(a.lastUsedAt) }
+  const onSort = (k: Col) => setSort((s) => nextSort(s, k, k === 'status' ? 'desc' : 'asc', INITIAL))
   const rows = sortRows(all
     .filter((a) => !onlyAlerts || staleNames.has(a.name) || ipsOf.has(a.name))
     .filter((a) => !needle || [a.name, a.displayName ?? '', a.root_path, a.description ?? ''].some((v) => v.toLowerCase().includes(needle))),
     by[sort.key], sort.dir, (a) => a.name)
+  const paged = usePaged(rows, JSON.stringify([needle, onlyAlerts, sort]), 'centrais')
   return (
     <PullToRefresh onRefresh={() => list.reload()}>
       <PageHeader
@@ -104,25 +106,34 @@ export function CentraisPage() {
         </Empty>
       ) : (
         <div className="overflow-x-auto">
-          <table className="zebra">
-            <thead><tr><SortTh k="name" label="nome" sort={sort} onSort={onSort} /><SortTh k="path" label="pasta" sort={sort} onSort={onSort} /><th>token</th><SortTh k="used" label="último backup" sort={sort} onSort={onSort} /><th><span className="sr-only">ações</span></th></tr></thead>
+          {paged.pager}
+          {/* larguras fixas: trocar de página não mexe nas colunas (o nome fica com a sobra); no celular rola de lado */}
+          <table className="zebra min-w-[56rem] table-fixed">
+            <thead><tr><SortTh k="name" label="nome" sort={sort} onSort={onSort} /><SortTh k="path" label="pasta" sort={sort} onSort={onSort} className="w-56" /><th className="w-48">token</th><SortTh k="used" label="último backup" sort={sort} onSort={onSort} className="w-36" /><SortTh k="status" label="status" sort={sort} onSort={onSort} className="w-40" /><th className="w-16"><span className="sr-only">ações</span></th></tr></thead>
             <tbody>
-              {rows.map((a) => (
-                <tr key={a.id}>
+              {paged.rows.map((a) => (
+                <tr key={a.id} className={cx(a.revokedAt && '[&>td:not(:last-child)]:opacity-60')}>
                   {/* textos longos cortam com "…" e abrem num balão: a tabela não estica para os lados */}
-                  <td className="max-w-72">
-                    <span className="flex items-center gap-2 whitespace-nowrap"><Clip text={labelOf(a)} className="font-bold" /> {a.revokedAt && <Badge tone="danger">inativa</Badge>}
-                      {ipsOf.get(a.name) && <Tip text={`Enviou de ${ipsOf.get(a.name)!.length} IPs nos últimos ${alerts.data?.ipWindowDays} dias: ${ipsOf.get(a.name)!.join(', ')}. Pode ser o mesmo token em duas centrais.`} label="Mais de um IP"><Badge tone="warning">{ipsOf.get(a.name)!.length} IPs</Badge></Tip>}</span>
-                    {a.displayName && <Clip text={a.name} className="font-mono text-xs text-muted" />}
+                  <td>
+                    {/* desativada: nome e token riscados (o token não vale enquanto ela estiver inativa) */}
+                    <Clip text={labelOf(a)} className={cx('font-bold', a.revokedAt && 'line-through')} />
+                    {a.displayName && <Clip copy text={a.name} className="font-mono text-xs text-muted" />}
                     {a.description && <Clip text={a.description} className="text-xs text-muted" />}
                   </td>
-                  <td className="max-w-56 font-mono text-muted"><Clip text={a.root_path} /></td>
-                  <td className="font-mono whitespace-nowrap text-muted">uoe_svc_{a.tokenPrefix}…</td>
+                  <td className="font-mono text-muted"><Clip copy text={a.root_path} /></td>
+                  <td className={cx('font-mono whitespace-nowrap text-muted', a.revokedAt && 'line-through')}>uoe_svc_{a.tokenPrefix}…</td>
                   {/* sem backup há mais que o limite dos alertas: vermelho */}
                   <td className={cx('whitespace-nowrap', staleNames.has(a.name) && 'font-bold text-danger')} title={a.lastUsedAt ? formatDateTime(a.lastUsedAt) : undefined}>
                     {a.lastUsedAt ? formatRelative(a.lastUsedAt) : <span className={staleNames.has(a.name) ? undefined : 'text-muted'}>nunca</span>}
                   </td>
-                  <td className="w-px text-right">
+                  <td className="whitespace-nowrap">
+                    {/* status primeiro: os colchetes ficam em coluna; o alerta de IPs vem depois */}
+                    <span className="inline-flex items-center gap-2">
+                      <Status active={!a.revokedAt} name={labelOf(a)} onToggle={canOperate ? () => (a.revokedAt ? void restore(a) : setConfirm({ kind: 'revoke', account: a })) : undefined} />
+                      {ipsOf.get(a.name) && <Tip text={`Enviou de ${ipsOf.get(a.name)!.length} IPs nos últimos ${alerts.data?.ipWindowDays} dias: ${ipsOf.get(a.name)!.join(', ')}. Pode ser o mesmo token em duas centrais.`} label="Mais de um IP"><Badge tone="warning">{ipsOf.get(a.name)!.length} IPs</Badge></Tip>}
+                    </span>
+                  </td>
+                  <td className="text-right">
                     {canOperate && <RowMenu
                       label={`Ações de ${labelOf(a)}`}
                       actions={[

@@ -6,7 +6,7 @@ import { formatDateTime, formatRelative } from '../format'
 import { useResource } from '../useResource'
 import { hasSecret, NO_SECRET_MESSAGE } from '../secrets'
 import { IconPlus } from '../ui/icons'
-import { Badge, Button, ConfirmDialog, Dialog, Empty, ErrorState, Field, Input, PageHeader, PullToRefresh, RefreshButton, RowMenu, Skeleton, useToast, Clip, SortTh } from '../ui/ui'
+import { Button, ConfirmDialog, Dialog, Empty, ErrorState, Field, Input, PageHeader, PullToRefresh, RefreshButton, RowMenu, Skeleton, useToast, Clip, SortTh, usePaged, SearchInput, Status, cx } from '../ui/ui'
 import { nextSort, sortRows, type Sort } from '../sorting'
 const at = (v: string | null) => (v ? Date.parse(v) : null)
 
@@ -43,45 +43,56 @@ export function ChavesPage() {
     }
   }
 
-  type Col = 'name' | 'by' | 'used'
-  const [sort, setSort] = useState<Sort<Col>>({ key: 'name', dir: 'asc' })
-  const by: Record<Col, (k: ProvisioningKey) => string | number | null> = { name: (k) => k.name, by: (k) => k.createdBy, used: (k) => at(k.lastUsedAt) }
-  const rows = sortRows(list.data?.data ?? [], by[sort.key], sort.dir, (k) => k.name)
-  const onSort = (k: Col) => setSort((s) => nextSort(s, k, k === 'used' ? 'desc' : 'asc'))
+  type Col = 'name' | 'status' | 'by' | 'used'
+  const INITIAL: Sort<Col> = { key: 'name', dir: 'asc' }
+  const [sort, setSort] = useState(INITIAL)
+  const by: Record<Col, (k: ProvisioningKey) => string | number | null> = { name: (k) => k.name, status: (k) => (k.revokedAt ? 1 : 0), by: (k) => k.createdBy, used: (k) => at(k.lastUsedAt) }
+  const [q, setQ] = useState('')
+  const needle = q.trim().toLowerCase()
+  const all = list.data?.data ?? []
+  const rows = sortRows(all.filter((k) => !needle || [k.name, k.description ?? '', k.createdBy].some((v) => v.toLowerCase().includes(needle))), by[sort.key], sort.dir, (k) => k.name)
+  const paged = usePaged(rows, JSON.stringify([needle, sort]), 'chaves')
+  const onSort = (k: Col) => setSort((s) => nextSort(s, k, k === 'used' || k === 'status' ? 'desc' : 'asc', INITIAL))
   return (
     <PullToRefresh onRefresh={() => list.reload()}>
       <PageHeader
         title="chaves de provisionamento"
-        description="Criam centrais pelo pvx, sem senha."
+        description="chaves do pvx, com permissão apenas de criar centrais, sem usar senha."
         actions={<>
           <RefreshButton onClick={() => void list.reload()} pending={list.loading} />
           {canOperate && <Button variant="primary" onClick={() => setEditing('new')}><IconPlus /> Nova chave</Button>}
         </>}
+        below={all.length > 0 && <SearchInput aria-label="Buscar chave" placeholder="Buscar por nome, descrição ou autor…" value={q} onValue={setQ} className="sm:max-w-sm" />}
       />
 
       {list.loading ? <Skeleton rows={3} /> : list.error ? (
         <ErrorState error={list.error} onRetry={() => void list.reload()} />
+      ) : rows.length === 0 && needle ? (
+        <Empty title="Nenhuma chave com essa busca" action={<Button onClick={() => setQ('')}>Limpar busca</Button>} />
       ) : rows.length === 0 ? (
         <Empty title="Nenhuma chave ainda" action={canOperate && <Button onClick={() => setEditing('new')}>criar a primeira</Button>}>
           Sem chave, crie as centrais aqui no painel.
         </Empty>
       ) : (
         <div className="overflow-x-auto">
-          <table className="zebra">
-            <thead><tr><SortTh k="name" label="nome" sort={sort} onSort={onSort} /><th>token</th><SortTh k="by" label="criada por" sort={sort} onSort={onSort} /><SortTh k="used" label="último uso" sort={sort} onSort={onSort} /><th><span className="sr-only">ações</span></th></tr></thead>
+          {paged.pager}
+          {/* larguras fixas: trocar de página não mexe nas colunas (o nome fica com a sobra); no celular rola de lado */}
+          <table className="zebra min-w-[48rem] table-fixed">
+            <thead><tr><SortTh k="name" label="nome" sort={sort} onSort={onSort} /><th className="w-48">token</th><SortTh k="by" label="criada por" sort={sort} onSort={onSort} className="w-44" /><SortTh k="used" label="último uso" sort={sort} onSort={onSort} className="w-36" /><SortTh k="status" label="status" sort={sort} onSort={onSort} className="w-32" /><th className="w-16"><span className="sr-only">ações</span></th></tr></thead>
             <tbody>
-              {rows.map((k) => (
-                <tr key={k.id}>
-                  <td className="max-w-72">
-                    <span className="flex items-center gap-2 whitespace-nowrap"><Clip text={k.name} className="font-bold" /> {k.revokedAt && <Badge tone="danger">revogada</Badge>}</span>
+              {paged.rows.map((k) => (
+                <tr key={k.id} className={k.revokedAt ? '[&>td:not(:last-child)]:opacity-60' : undefined}>
+                  <td>
+                    <Clip text={k.name} className={cx('font-bold', k.revokedAt && 'line-through')} />
                     {k.description && <Clip text={k.description} className="text-xs text-muted" />}
                   </td>
-                  <td className="font-mono whitespace-nowrap text-muted">uoe_prv_{k.tokenPrefix}…</td>
-                  <td className="whitespace-nowrap text-muted" title={formatDateTime(k.createdAt)}>{k.createdBy}</td>
+                  <td className={cx('font-mono whitespace-nowrap text-muted', k.revokedAt && 'line-through')}>uoe_prv_{k.tokenPrefix}…</td>
+                  <td className="text-muted" title={formatDateTime(k.createdAt)}><Clip text={k.createdBy} /></td>
                   <td className="whitespace-nowrap" title={k.lastUsedAt ? formatDateTime(k.lastUsedAt) : undefined}>
                     {k.lastUsedAt ? formatRelative(k.lastUsedAt) : <span className="text-muted">nunca</span>}
                   </td>
-                  <td className="w-px text-right">
+                  <td><Status active={!k.revokedAt} off="revogado" name={k.name} onToggle={canOperate && !k.revokedAt ? () => setConfirm({ kind: 'revoke', key: k }) : undefined} /></td>
+                  <td className="text-right">
                     {canOperate && <RowMenu
                       label={`Ações de ${k.name}`}
                       actions={[

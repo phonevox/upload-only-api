@@ -43,12 +43,13 @@ export function AuditPage() {
   useEffect(() => { generation.current++; setMore([]) }, [f])
 
   type Col = 'at' | 'who' | 'what' | 'target' | 'ok'
-  const [sort, setSort] = useState<Sort<Col>>({ key: 'at', dir: 'desc' })
+  const INITIAL: Sort<Col> = { key: 'at', dir: 'desc' }
+  const [sort, setSort] = useState(INITIAL)
   const by: Record<Col, (e: AuditEvent) => string | number | null> = {
     at: (e) => Date.parse(e.at), who: (e) => who(e), what: (e) => actionLabel(e.action), target: (e) => e.target, ok: (e) => (e.ok ? 1 : 0),
   }
   // ordena o que já foi carregado (a API entrega do mais novo ao mais antigo, em páginas)
-  const onSort = (k: Col) => setSort((s) => nextSort(s, k, k === 'at' ? 'desc' : 'asc'))
+  const onSort = (k: Col) => setSort((s) => nextSort(s, k, k === 'at' ? 'desc' : 'asc', INITIAL))
   const rows = sortRows([...(first.data?.data ?? []), ...more.flatMap((p) => p.data)], by[sort.key], sort.dir, (e) => -Date.parse(e.at))
   const next = more.length ? more[more.length - 1].nextCursor : first.data?.nextCursor
   const opened = open === null ? null : rows.find((r) => r.id === open) ?? null

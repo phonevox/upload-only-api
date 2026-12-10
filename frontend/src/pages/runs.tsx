@@ -59,8 +59,9 @@ const BY: Record<Col, (r: RunSummary) => string | number | null> = {
 }
 
 export function RunsTable({ runs }: { runs: RunSummary[] }) {
-  const [sort, setSort] = useState<Sort<Col>>({ key: 'at', dir: 'desc' })
-  const onSort = (k: Col) => setSort((s) => nextSort(s, k, k === 'at' || k === 'result' ? 'desc' : 'asc'))
+  const INITIAL: Sort<Col> = { key: 'at', dir: 'desc' }
+  const [sort, setSort] = useState(INITIAL)
+  const onSort = (k: Col) => setSort((s) => nextSort(s, k, k === 'at' || k === 'result' ? 'desc' : 'asc', INITIAL))
   const rows = sortRows(runs, BY[sort.key], sort.dir, (r) => -Date.parse(r.queuedAt))
   return (
     <div className="overflow-x-auto">

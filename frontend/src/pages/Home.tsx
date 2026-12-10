@@ -7,7 +7,7 @@ import { describeCron } from '../cron'
 import { formatDateTime, formatRelative, plural } from '../format'
 import { href } from '../router'
 import { useInterval, useResource } from '../useResource'
-import { ErrorState, PageHeader, Parts, Skeleton } from '../ui/ui'
+import { ErrorState, PageHeader, Parts, Skeleton, cx } from '../ui/ui'
 import { RunsTable, StatusBadge } from './runs'
 import { ActionChip, who } from './Audit'
 
@@ -41,7 +41,7 @@ function Summary({ s, c }: { s: RotatorStatus; c: RotatorConfig | undefined }) {
         <tbody>
           <Row k="workers">
             <Parts>
-              <b className={online ? 'text-success' : 'text-danger'}>{online ? plural(online, 'online', 'online') : 'nenhum online'}</b>
+              <b className={cx("before:content-['['] after:content-[']']", online ? 'text-success' : 'text-danger')}>{online ? plural(online, 'online', 'online') : 'nenhum online'}</b>
               {online > 0 && real < online && <span className="text-muted">{real === 0 ? 'simulação: nada é apagado' : 'misto: alguns só simulam'}</span>}
             </Parts>
           </Row>
