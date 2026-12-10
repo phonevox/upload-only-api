@@ -47,11 +47,12 @@ const isBloom = (line: number, col: number) => line < 15 || (line === 15 && col 
 // tons a partir das cores do tema (acompanham a aparência de cada um)
 const mixWith = (base: string, other: string, pct: number) => `color-mix(in oklab, var(${base}) ${pct}%, ${other})`
 const TONES = {
-  petal: 'var(--color-danger)', // m: o vermelho da pétala
-  light: mixWith('--color-danger', 'var(--color-ink)', 70), // v: luz
-  deep: mixWith('--color-danger', 'black', 65), // n: dobra funda
-  shadow: mixWith('--color-danger', 'var(--color-bg)', 55), // % e ;: sombra entre pétalas
-  rim: mixWith('--color-danger', 'var(--color-ink)', 50), // . , ' `: borda
+  // o vermelho do tema é o mais vivo; os outros só escurecem (clarear com branco deixava lavado)
+  light: 'var(--color-danger)', // v: o vermelho vivo
+  petal: mixWith('--color-danger', 'black', 82), // m: a pétala, um pouco mais fechada
+  deep: mixWith('--color-danger', 'black', 58), // n: dobra funda
+  shadow: mixWith('--color-danger', 'var(--color-bg)', 50), // % e ;: sombra entre pétalas
+  rim: mixWith('--color-danger', 'var(--color-ink)', 75), // . , ' `: borda, só um toque mais clara
   leaf: 'var(--color-success)', // ;: folha
   stem: mixWith('--color-success', 'black', 65), // :: caule
   tip: mixWith('--color-success', 'var(--color-ink)', 60), // . , ' `: ponta
