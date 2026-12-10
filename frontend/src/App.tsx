@@ -2,7 +2,7 @@ import { useAuth } from './auth'
 import { can, type Permission } from './permissions'
 import { href, useRoute } from './router'
 import { useAppearance } from './appearance'
-import { Button, cx, Empty, Skeleton } from './ui/ui'
+import { Button, cx, Empty, Skeleton, DashRule } from './ui/ui'
 import { LoginPage } from './pages/Login'
 import { RotatorPage } from './pages/Rotator'
 import { RunPage } from './pages/Run'
@@ -61,7 +61,8 @@ export function App() {
     <>
       {/* cabeçalho no estilo cgit: título, régua, subtítulo; abas numa faixa de ponta a ponta com a sessão à direita */}
       <header className="mx-auto max-w-[1100px] px-4 pt-6 pb-4">
-        <p className="border-b border-line pb-2 text-[28px] leading-none">uoe<span className="text-link">/</span>painel</p>
+        <p className="pb-2 text-[28px] leading-none">uoe<span className="text-link">/</span>painel</p>
+        <DashRule />
         <p className="mt-2 text-xs text-muted">backups das centrais, guardados no drive e rotacionados</p>
       </header>
       <div className="mx-auto max-w-[1100px] px-4">

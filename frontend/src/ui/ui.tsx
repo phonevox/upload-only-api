@@ -625,18 +625,24 @@ const SectionDepth = createContext(0)
  * Cabeçalho de página: título + ações em cima; no celular, o que vier em `below` (busca) ganha linha própria.
  * Dentro de uma seção vira o cabeçalho da seção: faixa com o título, sem repetir o estilo de página.
  */
+/** Régua de traços no lugar de uma linha contínua (decorativa: o leitor de tela pula). */
+export const DashRule = ({ className }: { className?: string }) => (
+  <div aria-hidden="true" className={cx('overflow-hidden text-sm leading-none whitespace-nowrap text-line select-none', className)}>{'-'.repeat(400)}</div>
+)
+
 export function PageHeader({ title, description, actions, below }: { title: string; description?: ReactNode; actions?: ReactNode; below?: ReactNode }) {
   const depth = useContext(SectionDepth)
   if (depth > 0) {
     return (
       <div className="mb-6 flex flex-col gap-3">
-        <div className="flex flex-col gap-3 border-b border-line pb-2 sm:flex-row sm:items-end sm:justify-between">
+        <div className="flex flex-col gap-3 pb-1 sm:flex-row sm:items-end sm:justify-between">
           <div className="min-w-0 flex-1">
             <h2 className="text-base font-bold lowercase"><span className="text-link">###</span> {title}</h2>
             {description && <p className="mt-1 text-sm text-muted">{description}</p>}
           </div>
           {actions && <div className="flex shrink-0 items-center gap-1">{actions}</div>}
         </div>
+        <DashRule />
         {below}
       </div>
     )
