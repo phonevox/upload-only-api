@@ -25,8 +25,8 @@ describe('deriveTokens', () => {
   })
   it('accent e hover são exatamente as cores 10 e 30', () => {
     const t = deriveTokens(PRESETS[0].base, 'light')
-    expect(t.accent).toBe('#c3f26b')
-    expect(t.hover).toBe('#b7a4ff')
+    expect(t.accent).toBe('#1954b3')
+    expect(t.hover).toBe('#ff70fa')
     expect(t.bg).toBe('#f3f1ec')
   })
 })
@@ -87,5 +87,18 @@ describe('appearanceFor / cachePayload', () => {
     expect(c.dark.bg).toBe('#121314')
     expect(c.light.bg).toBe('#f3f1ec')
     expect(c.font).toContain('JetBrains Mono')
+  })
+})
+
+describe('leonardo só conhece o modo escuro', () => {
+  const leo = { ...DEFAULT_APPEARANCE, preset: 'leonardo', base: PRESETS.find((p) => p.id === 'leonardo')!.base }
+  it('claro, sistema claro ou escuro: sempre escuro', () => {
+    for (const mode of ['light', 'system', 'dark'] as const) expect(resolve({ ...leo, mode }, 'light').scheme, mode).toBe('dark')
+  })
+  it('o cache já sai escuro (não pisca claro ao abrir)', () => {
+    expect(cachePayload({ ...leo, mode: 'light' }).mode).toBe('dark')
+  })
+  it('os outros presets seguem o modo normalmente', () => {
+    expect(resolve({ ...DEFAULT_APPEARANCE, mode: 'light' }, 'dark').scheme).toBe('light')
   })
 })

@@ -112,7 +112,8 @@ export function Tip({ text, children, label, className, id, onlyIfClipped }: { t
     <>
       <span
         ref={anchor}
-        tabIndex={0}
+        // fora da navegação por Tab (atrapalhava quem preenche o formulário); clique e toque ainda focam e abrem
+        tabIndex={-1}
         aria-label={label}
         aria-describedby={tipId}
         onMouseEnter={show}
@@ -208,6 +209,56 @@ export function Parts({ children }: { children: ReactNode }) {
   )
 }
 
+/**
+ * Alterações não salvas: barra fixa no rodapé da TELA (não da seção), em amarelo, enquanto houver
+ * alteração. Não some ao rolar para outra parte da página. Fechar/recarregar a aba pede confirmação.
+ * form: id do <form> (o salvar vira submit dele); sem form, usa onSave.
+ */
+export function UnsavedBar({ dirty, pending, onDiscard, onSave, form }: { dirty: boolean; pending?: boolean; onDiscard: () => void; onSave?: () => void; form?: string }) {
+  useEffect(() => {
+    if (!dirty) return
+    const warn = (e: BeforeUnloadEvent) => e.preventDefault()
+    window.addEventListener('beforeunload', warn)
+    return () => window.removeEventListener('beforeunload', warn)
+  }, [dirty])
+  if (!dirty) return null
+  return (
+    <>
+      {/* espaço para a barra não cobrir o fim da página */}
+      <div aria-hidden="true" className="h-20" />
+      <div role="region" aria-label="Alterações não salvas" className="fixed inset-x-0 bottom-0 z-40 animate-[toast-in_.18s_ease-out] border-t-2 border-warning bg-[color-mix(in_oklab,var(--color-warning)_16%,var(--color-bg))] pb-[env(safe-area-inset-bottom)]">
+        <div className="mx-auto flex max-w-[1100px] flex-wrap items-center justify-between gap-3 px-4 py-3">
+          <p className="flex items-center gap-2 text-sm font-bold text-warning-ink"><span aria-hidden="true">!</span> Você tem alterações não salvas.</p>
+          <div className="flex gap-2">
+            <Button onClick={onDiscard} disabled={pending}>Descartar</Button>
+            <Button variant="primary" type={form ? 'submit' : 'button'} form={form} onClick={form ? undefined : onSave} pending={pending}>Salvar</Button>
+          </div>
+        </div>
+      </div>
+    </>
+  )
+}
+
+/**
+ * Cabeçalho de coluna que ordena (mesmo visual da lista de usuários): clicar ordena por ela,
+ * de novo inverte. A coluna ativa fica em negrito com ▲/▼.
+ */
+export function SortTh<K extends string>({ k, label, sort, onSort, className }: { k: K; label: string; sort: { key: K; dir: 'asc' | 'desc' }; onSort: (k: K) => void; className?: string }) {
+  const on = sort.key === k
+  return (
+    <th className={className} aria-sort={on ? (sort.dir === 'asc' ? 'ascending' : 'descending') : 'none'}>
+      <button
+        type="button"
+        onClick={() => onSort(k)}
+        className={cx('-mx-1 inline-flex cursor-pointer items-center gap-1 px-1 hover:bg-hover hover:text-hover-ink', on ? 'font-bold text-ink' : 'text-muted')}
+      >
+        {label}
+        <span aria-hidden="true" className="w-3 text-[10px] text-link">{on ? (sort.dir === 'asc' ? '▲' : '▼') : ''}</span>
+      </button>
+    </th>
+  )
+}
+
 // ---------- Selo ----------
 // warning tem fundo (destaque, ex.: simulação); caution é só o texto amarelo (um status, ex.: interrompida)
 type Tone = 'neutral' | 'accent' | 'success' | 'warning' | 'caution' | 'danger' | 'solid-accent' | 'solid-hover'
@@ -240,7 +291,7 @@ export function Empty({ title, children, action }: { title: string; children?: R
   return (
     <div className="flex flex-col items-start gap-2 py-10">
       <p className="font-bold"><span className="text-link">##</span> {title}</p>
-      {children && <p className="max-w-sm text-sm text-muted">{children}</p>}
+      {children && <p className="max-w-prose text-sm text-muted">{children}</p>}
       {action && <div className="mt-2">{action}</div>}
     </div>
   )
@@ -574,18 +625,24 @@ const SectionDepth = createContext(0)
  * Cabeçalho de página: título + ações em cima; no celular, o que vier em `below` (busca) ganha linha própria.
  * Dentro de uma seção vira o cabeçalho da seção: faixa com o título, sem repetir o estilo de página.
  */
+/** Régua de traços no lugar de uma linha contínua (decorativa: o leitor de tela pula). */
+export const DashRule = ({ className }: { className?: string }) => (
+  <div aria-hidden="true" className={cx('overflow-hidden text-sm leading-none whitespace-nowrap text-line select-none', className)}>{'-'.repeat(400)}</div>
+)
+
 export function PageHeader({ title, description, actions, below }: { title: string; description?: ReactNode; actions?: ReactNode; below?: ReactNode }) {
   const depth = useContext(SectionDepth)
   if (depth > 0) {
     return (
       <div className="mb-6 flex flex-col gap-3">
-        <div className="flex flex-col gap-3 border-b border-line pb-2 sm:flex-row sm:items-end sm:justify-between">
+        <div className="flex flex-col gap-3 pb-1 sm:flex-row sm:items-end sm:justify-between">
           <div className="min-w-0 flex-1">
             <h2 className="text-base font-bold lowercase"><span className="text-link">###</span> {title}</h2>
             {description && <p className="mt-1 text-sm text-muted">{description}</p>}
           </div>
           {actions && <div className="flex shrink-0 items-center gap-1">{actions}</div>}
         </div>
+        <DashRule />
         {below}
       </div>
     )
@@ -609,7 +666,7 @@ export function Card({ title, actions, children, className }: { title?: string; 
   const depth = useContext(SectionDepth)
   const H = depth > 0 ? 'h3' : 'h2'
   return (
-    <section className={className}>
+    <section className={cx(depth > 0 && title && 'sm:-ml-4 sm:border-l-2 sm:border-line sm:pl-[calc(1rem-2px)]', className)}>
       {title && (
         <header className="mb-2 flex items-center justify-between gap-3">
           <H className="text-sm font-bold lowercase"><span className="text-link">{depth > 0 ? '####' : '##'}</span> {title}</H>
@@ -673,11 +730,15 @@ export function SectionedPage({ title, base, current, sections }: { title: strin
         </div>
       </nav>
       <SectionDepth.Provider value={1}>
-        <div className="flex flex-col gap-16">
-          {sections.map((s) => (
-            <section key={s.id} id={`sec-${s.id}`} ref={(el) => { refs.current[s.id] = el }} aria-label={s.label} className="scroll-mt-16">
-              {s.node}
-            </section>
+        {/* entre uma seção e a próxima, um separador ///// (decorativo: o leitor de tela pula) */}
+        <div className="flex flex-col gap-12">
+          {sections.map((s, i) => (
+            <Fragment key={s.id}>
+              {i > 0 && <div aria-hidden="true" className="overflow-hidden text-sm whitespace-nowrap text-line select-none">{'/'.repeat(400)}</div>}
+              <section id={`sec-${s.id}`} ref={(el) => { refs.current[s.id] = el }} aria-label={s.label} className="scroll-mt-16">
+                {s.node}
+              </section>
+            </Fragment>
           ))}
         </div>
       </SectionDepth.Provider>

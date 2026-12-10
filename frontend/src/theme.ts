@@ -20,14 +20,26 @@ export interface Appearance {
 }
 
 const BG = { bgDark: '#121314', bgLight: '#f3f1ec' }
+// fundo tingido só nos presets com tema natural; o resto usa o neutro (BG)
+// o id fica igual para sempre (é o que vai salvo na preferência de cada um); o nome pode mudar
 export const PRESETS: { id: string; name: string; base: Base }[] = [
-  { id: 'lima-violeta', name: 'lima + violeta', base: { ...BG, c30: '#b7a4ff', c10: '#c3f26b' } },
-  { id: 'laranja-lilas', name: 'laranja + lilás', base: { ...BG, c30: '#d9a8ff', c10: '#ff9e5e' } },
-  { id: 'ambar-ciano', name: 'âmbar + ciano', base: { ...BG, c30: '#6fe3d6', c10: '#ffbf3c' } },
-  { id: 'ciano-rosa', name: 'ciano + rosa', base: { ...BG, c30: '#f2a7c3', c10: '#8fd6dc' } },
+  { id: 'uoe', name: 'uoe', base: { ...BG, c30: '#ff70fa', c10: '#1954b3' } },
+  { id: 'laranja-lilas', name: 'dacctal', base: { ...BG, c30: '#d9a8ff', c10: '#ff9e5e' } },
+  { id: 'lima-violeta', name: 'terminal', base: { ...BG, c30: '#b7a4ff', c10: '#c3f26b' } },
+  { id: 'ambar-ciano', name: 'fósforo', base: { ...BG, c30: '#6fe3d6', c10: '#ffbf3c' } },
+  { id: 'ciano-rosa', name: 'algodão-doce', base: { ...BG, c30: '#f2a7c3', c10: '#8fd6dc' } },
+  { id: 'por-do-sol', name: 'pôr do sol', base: { ...BG, c30: '#ff8f70', c10: '#ffd166' } },
+  { id: 'oceano', name: 'oceano', base: { bgDark: '#0f1720', bgLight: '#edf3f7', c30: '#7fb8ff', c10: '#4fd1c5' } },
+  { id: 'floresta', name: 'floresta', base: { bgDark: '#111a14', bgLight: '#eef3ec', c30: '#c5e3a5', c10: '#5fbf6a' } },
+  { id: 'morango', name: 'morango', base: { ...BG, c30: '#ff8fab', c10: '#ff4d6d' } },
+  { id: 'twilight', name: 'twilight', base: { bgDark: '#16142a', bgLight: '#f1eef8', c30: '#ff9e7a', c10: '#a78bfa' } },
+  { id: 'dusk', name: 'dusk', base: { bgDark: '#1c1716', bgLight: '#f6efe8', c30: '#f4a261', c10: '#6d8bd8' } },
+  { id: 'aurora', name: 'aurora', base: { ...BG, c30: '#9b7bff', c10: '#7af0c2' } },
+  // preto profundo (quase vantablack) e vermelho para todo lado
+  { id: 'leonardo', name: 'leonardo', base: { bgDark: '#030303', bgLight: '#f7eeee', c30: '#8b0000', c10: '#e0101e' } },
 ]
 
-export const DEFAULT_APPEARANCE: Appearance = { v: 1, mode: 'system', preset: 'lima-violeta', base: PRESETS[0].base, font: 'jetbrains-mono' }
+export const DEFAULT_APPEARANCE: Appearance = { v: 1, mode: 'system', preset: 'uoe', base: PRESETS[0].base, font: 'jetbrains-mono' }
 
 export const FONTS: Record<FontId, { name: string; stack: string }> = {
   'jetbrains-mono': { name: 'JetBrains Mono', stack: "'JetBrains Mono', ui-monospace, monospace" },
@@ -121,8 +133,12 @@ export function deriveTokens(base: Base, scheme: Scheme): Tokens {
 
 export const schemeFor = (mode: Mode, system: Scheme): Scheme => (mode === 'system' ? system : mode)
 
+/** Presets que só existem no escuro (meme: o leonardo não conhece o modo claro). */
+export const DARK_ONLY = new Set(['leonardo'])
+export const isDarkOnly = (a: Pick<Appearance, 'preset'>) => DARK_ONLY.has(a.preset)
+
 export function resolve(a: Appearance, system: Scheme): { scheme: Scheme; tokens: Tokens; font: string } {
-  const scheme = schemeFor(a.mode, system)
+  const scheme = isDarkOnly(a) ? 'dark' : schemeFor(a.mode, system)
   return { scheme, tokens: { ...deriveTokens(a.base, scheme), ...a.advanced?.[scheme] }, font: FONTS[a.font].stack }
 }
 
@@ -168,5 +184,5 @@ export interface CachePayload { mode: Mode; dark: Tokens; light: Tokens; font: s
 /** O que o script inline do index.html lê do localStorage para pintar antes do React. */
 export function cachePayload(a: Appearance): CachePayload {
   const tokensFor = (s: Scheme) => ({ ...deriveTokens(a.base, s), ...a.advanced?.[s] })
-  return { mode: a.mode, dark: tokensFor('dark'), light: tokensFor('light'), font: FONTS[a.font].stack }
+  return { mode: isDarkOnly(a) ? 'dark' : a.mode, dark: tokensFor('dark'), light: tokensFor('light'), font: FONTS[a.font].stack }
 }

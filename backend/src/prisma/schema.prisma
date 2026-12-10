@@ -23,6 +23,8 @@ model User {
   permissions Json? // lista de chaves; null = segue o preset do role (services/v1/permissions)
   root_path String? // DRIVE_ROOT_FOLDER + USER_ROOT_PATH + request.path = upload destination
   token     String  @unique
+  description String? // nota livre para o painel (nunca token: schemas/v1/no-secrets.js)
+  disabledAt  DateTime? // desativada: não entra no painel nem envia; reativar devolve o mesmo token
   preference UserPreference?
 }
 
@@ -106,6 +108,20 @@ model RotatorConfig {
   configurationFolderName String  @default("configuration")
   manualRotate            String  @default("[]") // JSON: [{ "id": "<folderId>", "name": "<nome exibido>" }]
   concurrency             Int     @default(5)
+}
+
+// Alertas das centrais (sem backup / mais de um IP). Linha única (id 1), editada no painel.
+// lastSentDay: dia local (AAAA-MM-DD) do último resumo no Discord; os workers disputam o dia por ele.
+model AlertConfig {
+  id             Int     @id @default(1)
+  discordEnabled Boolean @default(false)
+  webhookUrl     String?
+  staleEnabled   Boolean @default(true)
+  multiIpEnabled Boolean @default(true)
+  staleHours     Int     @default(48)
+  ipWindowDays   Int     @default(7)
+  sendTime       String  @default("08:00")
+  lastSentDay    String?
 }
 
 // Fila + histórico de execuções do rotator. A API enfileira (queued); um worker reivindica e executa.

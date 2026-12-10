@@ -71,7 +71,7 @@ export const errorText = (err: unknown) => (err instanceof Error ? err.message :
 // ---- Tipos das respostas do backend ----
 
 export type Role = 'user' | 'admin' | 'superadmin'
-export interface User { id: number; username: string; email: string | null; role: Role; root_path: string | null; appearance?: unknown; permissions: string[]; custom: boolean }
+export interface User { id: number; username: string; email: string | null; role: Role; root_path: string | null; appearance?: unknown; permissions: string[]; custom: boolean; description?: string | null; disabledAt?: string | null }
 
 export interface RotatorConfig {
   schedulerEnabled: boolean
@@ -97,6 +97,26 @@ export interface ServiceAccount {
   createdBy: string
   lastUsedAt: string | null
   revokedAt: string | null
+}
+
+/** Alertas das centrais (GET /v1/alerts). */
+export interface CentralAlerts {
+  stale: { name: string; displayName: string | null; lastUsedAt: string | null; never: boolean }[]
+  multiIp: { name: string; displayName: string | null; ips: string[] }[]
+  staleHours: number
+  ipWindowDays: number
+}
+
+/** Configuração dos alertas; o webhook nunca vem, só se ele existe. */
+export interface AlertConfig {
+  staleEnabled: boolean
+  multiIpEnabled: boolean
+  discordEnabled: boolean
+  webhookSet: boolean
+  staleHours: number
+  ipWindowDays: number
+  sendTime: string
+  lastSentDay: string | null
 }
 
 /** Chave de provisionamento: a central a usa (pvx autobackup) para criar a própria conta. Só cria centrais. */

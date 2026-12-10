@@ -6,7 +6,9 @@ import { formatDateTime, formatRelative } from '../format'
 import { useResource } from '../useResource'
 import { hasSecret, NO_SECRET_MESSAGE } from '../secrets'
 import { IconPlus } from '../ui/icons'
-import { Badge, Button, ConfirmDialog, Dialog, Empty, ErrorState, Field, Input, PageHeader, PullToRefresh, RefreshButton, RowMenu, Skeleton, useToast, Clip } from '../ui/ui'
+import { Badge, Button, ConfirmDialog, Dialog, Empty, ErrorState, Field, Input, PageHeader, PullToRefresh, RefreshButton, RowMenu, Skeleton, useToast, Clip, SortTh } from '../ui/ui'
+import { nextSort, sortRows, type Sort } from '../sorting'
+const at = (v: string | null) => (v ? Date.parse(v) : null)
 
 type Issued = { key: ProvisioningKey; token: string }
 type Confirm = { kind: 'revoke' | 'delete'; key: ProvisioningKey }
@@ -41,12 +43,16 @@ export function ChavesPage() {
     }
   }
 
-  const rows = list.data?.data ?? []
+  type Col = 'name' | 'by' | 'used'
+  const [sort, setSort] = useState<Sort<Col>>({ key: 'name', dir: 'asc' })
+  const by: Record<Col, (k: ProvisioningKey) => string | number | null> = { name: (k) => k.name, by: (k) => k.createdBy, used: (k) => at(k.lastUsedAt) }
+  const rows = sortRows(list.data?.data ?? [], by[sort.key], sort.dir, (k) => k.name)
+  const onSort = (k: Col) => setSort((s) => nextSort(s, k, k === 'used' ? 'desc' : 'asc'))
   return (
     <PullToRefresh onRefresh={() => list.reload()}>
       <PageHeader
         title="chaves de provisionamento"
-        description="O técnico usa uma chave na central para ela criar a própria conta. A chave só cria centrais: não entra no painel nem manda backup."
+        description="Criam centrais pelo pvx, sem senha."
         actions={<>
           <RefreshButton onClick={() => void list.reload()} pending={list.loading} />
           {canOperate && <Button variant="primary" onClick={() => setEditing('new')}><IconPlus /> Nova chave</Button>}
@@ -57,12 +63,12 @@ export function ChavesPage() {
         <ErrorState error={list.error} onRetry={() => void list.reload()} />
       ) : rows.length === 0 ? (
         <Empty title="Nenhuma chave ainda" action={canOperate && <Button onClick={() => setEditing('new')}>criar a primeira</Button>}>
-          Sem chave, as centrais só são criadas aqui no painel, e o técnico cola o token delas no pvx.
+          Sem chave, crie as centrais aqui no painel.
         </Empty>
       ) : (
         <div className="overflow-x-auto">
           <table className="zebra">
-            <thead><tr><th>nome</th><th>token</th><th>criada por</th><th>último uso</th><th><span className="sr-only">ações</span></th></tr></thead>
+            <thead><tr><SortTh k="name" label="nome" sort={sort} onSort={onSort} /><th>token</th><SortTh k="by" label="criada por" sort={sort} onSort={onSort} /><SortTh k="used" label="último uso" sort={sort} onSort={onSort} /><th><span className="sr-only">ações</span></th></tr></thead>
             <tbody>
               {rows.map((k) => (
                 <tr key={k.id}>

@@ -4,7 +4,7 @@ import { useState, type FormEvent } from 'react'
 import { flushSync } from 'react-dom'
 import { api, ApiError, errorText, type RotatorConfig, type RotatorStatus } from '../api'
 import { useResource } from '../useResource'
-import { Alert, Button, Card, Checkbox, ErrorState, Field, Help, HoverTip, Input, PageHeader, PullToRefresh, RefreshButton, Skeleton, useToast } from '../ui/ui'
+import { Alert, Button, Card, Checkbox, ErrorState, Field, Help, HoverTip, Input, PageHeader, PullToRefresh, RefreshButton, Skeleton, useToast, UnsavedBar } from '../ui/ui'
 import { CronField } from './CronField'
 
 const DRIVE_ID = /^[\w-]{10,}$/
@@ -117,7 +117,7 @@ function ConfigForm({ saved, onSaved }: { saved: RotatorConfig; onSaved: (c: Rot
   const noTargets = !d.clientsFolderId.trim() && d.manualRotate.every((m) => !m.id.trim())
 
   return (
-    <form onSubmit={submit} noValidate className="flex flex-col gap-8">
+    <form id="retention-form" onSubmit={submit} noValidate className="flex flex-col gap-12">
       {!canConfigure && <Alert tone="accent">Você pode ver a retenção, mas não tem permissão para mudar.</Alert>}
       <fieldset disabled={!canConfigure} className="contents">
       {formError && <Alert tone="danger"><span role="alert">{formError}</span></Alert>}
@@ -170,7 +170,9 @@ function ConfigForm({ saved, onSaved }: { saved: RotatorConfig; onSaved: (c: Rot
       {/* sem nenhuma pasta não há o que rotacionar: o resto fica travado (os valores salvos continuam) */}
       <HoverTip text={noTargets ? 'Nada para rotacionar ainda. Configure a pasta de clientes ou adicione as pastas que devem ser rotacionadas.' : undefined}>
       {noTargets && <p className="sr-only">Configure a pasta de clientes ou adicione as pastas que devem ser rotacionadas para liberar o resto.</p>}
-      <fieldset disabled={noTargets} className="flex min-w-0 flex-col gap-8 disabled:pointer-events-none disabled:opacity-50">
+      <fieldset disabled={noTargets} className="flex min-w-0 flex-col gap-12 disabled:pointer-events-none disabled:opacity-50">
+      {/* bento: os dois blocos estreitos lado a lado em tela larga (a barra de cada um fica na margem dele) */}
+      <div className="grid gap-12 lg:grid-cols-2 lg:gap-x-16">
       {/* 2. quanto tempo */}
       <Card title="Retenção">
         <div className="flex flex-col gap-4">
@@ -201,10 +203,12 @@ function ConfigForm({ saved, onSaved }: { saved: RotatorConfig; onSaved: (c: Rot
           </fieldset>
         </div>
       </Card>
+      </div>
 
       {/* 4. técnico */}
-      <details className="group" open={!!err('concurrency')}>
-        <summary className="cursor-pointer text-sm font-bold"><span className="text-link">##</span> avançado</summary>
+      <details className="group sm:-ml-4 sm:border-l-2 sm:border-line sm:pl-[calc(1rem-2px)]" open={!!err('concurrency')}>
+        {/* mesmo nível e formato dos outros blocos (####), fechado por padrão */}
+        <summary className="cursor-pointer text-sm font-bold lowercase"><span className="text-link">####</span> avançado</summary>
         <div className="mt-3">
           <Field label="Pedidos ao Drive em paralelo" error={err('concurrency')} help="Entre 1 e 20. Mais deixa a rotação rápida, mas o Drive pode começar a recusar.">
             {(f) => <Input id={f.id} aria-describedby={f.describedBy} aria-invalid={f.invalid} type="number" inputMode="numeric" min={1} max={20} value={d.concurrency} onChange={(e) => set('concurrency', e.target.value)} className="sm:max-w-32" />}
@@ -215,18 +219,7 @@ function ConfigForm({ saved, onSaved }: { saved: RotatorConfig; onSaved: (c: Rot
       </fieldset>
       </HoverTip>
 
-      {/* barra de alterações pendentes */}
-      {dirty && (
-        <div className="sticky bottom-0 z-20 -mx-4 bg-nav px-4 py-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] sm:mx-0">
-          <div className="flex items-center justify-between gap-3">
-            <p className="text-sm text-muted">Você tem alterações não salvas.</p>
-            <div className="flex gap-2">
-              <Button onClick={() => { setD(initial); setErrors({}); setFormError(null) }} disabled={pending}>Descartar</Button>
-              <Button type="submit" variant="primary" pending={pending}>Salvar</Button>
-            </div>
-          </div>
-        </div>
-      )}
+      <UnsavedBar dirty={dirty} pending={pending} form="retention-form" onDiscard={() => { setD(initial); setErrors({}); setFormError(null) }} />
       </fieldset>
     </form>
   )

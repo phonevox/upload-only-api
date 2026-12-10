@@ -2,7 +2,9 @@
 import type { RunStatus, RunSummary } from '../api'
 import { formatDateTime, formatRelative, plural } from '../format'
 import { href } from '../router'
-import { Badge } from '../ui/ui'
+import { useState } from 'react'
+import { nextSort, sortRows, type Sort } from '../sorting'
+import { Badge, SortTh } from '../ui/ui'
 
 const STATUS: Record<RunStatus, { label: string; tone: 'neutral' | 'accent' | 'success' | 'caution' | 'danger' }> = {
   queued: { label: 'Na fila', tone: 'neutral' },
@@ -45,12 +47,32 @@ export function RunRow({ run }: { run: RunSummary }) {
   )
 }
 
+type Col = 'status' | 'at' | 'source' | 'result'
+// status agrupa: o que falhou ou parou primeiro no crescente
+const STATUS_ORDER: Record<RunStatus, number> = { failed: 0, interrupted: 1, running: 2, queued: 3, completed: 4 }
+const BY: Record<Col, (r: RunSummary) => string | number | null> = {
+  status: (r) => STATUS_ORDER[r.status],
+  at: (r) => Date.parse(r.queuedAt),
+  source: (r) => sourceLabel(r.source),
+  // apagados (ou vencidos, na simulação); falhas pesam mais que tudo
+  result: (r) => (r.status === 'completed' ? r.failureCount * 1e6 + (r.dryRun ? r.expiredCount : r.deletedCount) : null),
+}
+
 export function RunsTable({ runs }: { runs: RunSummary[] }) {
+  const [sort, setSort] = useState<Sort<Col>>({ key: 'at', dir: 'desc' })
+  const onSort = (k: Col) => setSort((s) => nextSort(s, k, k === 'at' || k === 'result' ? 'desc' : 'asc'))
+  const rows = sortRows(runs, BY[sort.key], sort.dir, (r) => -Date.parse(r.queuedAt))
   return (
     <div className="overflow-x-auto">
       <table className="zebra">
-        <thead><tr><th>status</th><th>quando</th><th>origem</th><th className="text-right">resultado</th><th><span className="sr-only">abrir</span></th></tr></thead>
-        <tbody>{runs.map((r) => <RunRow key={r.id} run={r} />)}</tbody>
+        <thead><tr>
+          <SortTh k="status" label="status" sort={sort} onSort={onSort} />
+          <SortTh k="at" label="quando" sort={sort} onSort={onSort} />
+          <SortTh k="source" label="origem" sort={sort} onSort={onSort} />
+          <SortTh k="result" label="resultado" sort={sort} onSort={onSort} className="text-right" />
+          <th><span className="sr-only">abrir</span></th>
+        </tr></thead>
+        <tbody>{rows.map((r) => <RunRow key={r.id} run={r} />)}</tbody>
       </table>
     </div>
   )

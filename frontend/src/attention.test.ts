@@ -21,3 +21,19 @@ describe('attention', () => {
     expect(attention({ workers: [worker], running: null, queued: [], lastRun: null }, undefined)).toEqual([])
   })
 })
+
+describe('attention com alertas das centrais', () => {
+  const ok = { workers: [worker], running: null, queued: [], lastRun: null } as never
+  it('sem backup e mais de um IP viram avisos para a lista de centrais', () => {
+    const alerts = { stale: [{ name: 'a' }, { name: 'b' }], multiIp: [{ name: 'c', ips: ['1.1.1.1', '2.2.2.2'] }], staleHours: 48, ipWindowDays: 7 } as never
+    const a = attention(ok, cfg(), alerts)
+    expect(a.map((x) => x.text)).toEqual([
+      '2 centrais estão sem backup há mais de 48 h.',
+      '1 central enviou de mais de um IP nos últimos 7 dias.',
+    ])
+    expect(a.every((x) => x.path === '/contas/centrais')).toBe(true)
+  })
+  it('sem alerta, nada muda', () => {
+    expect(attention(ok, cfg(), { stale: [], multiIp: [], staleHours: 48, ipWindowDays: 7 } as never)).toEqual([])
+  })
+})

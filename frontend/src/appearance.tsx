@@ -2,7 +2,7 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react'
 import { api, errorText } from './api'
 import { useAuth } from './auth'
-import { appearanceFor, cachePayload, DEFAULT_APPEARANCE, nextMode, parseAppearance, resolve, type Appearance, type Scheme, type Tokens } from './theme'
+import { appearanceFor, cachePayload, DEFAULT_APPEARANCE, isDarkOnly, nextMode, parseAppearance, resolve, type Appearance, type Scheme, type Tokens } from './theme'
 import { useToast } from './ui/ui'
 
 const CACHE_KEY = 'uoe.appearance'
@@ -78,6 +78,8 @@ export function AppearanceProvider({ children }: { children: ReactNode }) {
   }, [])
 
   const cycleMode = useCallback(async () => {
+    const cur = draft ?? saved
+    if (cur && isDarkOnly(cur) && nextMode(cur.mode) !== 'dark') leonardoGlitch(toast)
     if (draft) return setDraft({ ...draft, mode: nextMode(draft.mode) })
     if (!saved) return
     const before = saved
@@ -93,4 +95,17 @@ export function AppearanceProvider({ children }: { children: ReactNode }) {
 
   const value: Ctx = { saved: saved ?? DEFAULT_APPEARANCE, active, scheme: resolved.scheme, tokens: resolved.tokens, setDraft, save, reset, cycleMode }
   return <AppearanceCtx.Provider value={value}>{children}</AppearanceCtx.Provider>
+}
+
+/**
+ * Meme: com o preset leonardo, tentar sair do modo escuro faz a tela "bugar" (index.css,
+ * .leonardo-glitch) e continua tudo escuro. Quem pede menos movimento só vê o aviso.
+ */
+export function leonardoGlitch(toast: ReturnType<typeof useToast>) {
+  const root = document.documentElement
+  root.classList.remove('leonardo-glitch')
+  void root.offsetWidth // reinicia a animação se clicar de novo
+  root.classList.add('leonardo-glitch')
+  window.setTimeout(() => root.classList.remove('leonardo-glitch'), 600)
+  toast('ERRO: leonardo não reconhece o modo claro.', 'danger')
 }

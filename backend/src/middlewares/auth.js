@@ -32,7 +32,8 @@ export async function requireAuth(req, reply) {
     // sessão do painel: expira; 401 com código para o painel avisar "você foi desconectado"
     if (isSessionToken(token)) {
         const s = await resolveSession(token)
-        const user = s.status === 'ok' ? await prisma.user.findUnique({ where: { id: s.userId } }) : null
+        const found = s.status === 'ok' ? await prisma.user.findUnique({ where: { id: s.userId } }) : null
+        const user = found?.disabledAt ? null : found // desativada: a sessão não vale mais
         if (!user) {
             if (s.status === 'expired') {
                 const who = await prisma.user.findUnique({ where: { id: s.userId } }).catch(() => null)
@@ -52,6 +53,9 @@ export async function requireAuth(req, reply) {
         const user = await prisma.user.findUnique({ where: { token } })
         if (!user) {
             throw new Error('User not found in database')
+        }
+        if (user.disabledAt) {
+            throw new Error('User is disabled')
         }
         // logger.warn(`User authenticated: ${user.username}`)
 

@@ -1,5 +1,9 @@
 import { z } from 'zod'
 import { PERMISSIONS } from '../../services/v1/permissions/index.js'
+import { noSecret } from './no-secrets.js'
+
+// nota livre do painel: vazio vira null; token colado é recusado
+const description = noSecret(z.string().trim().max(500)).nullable().transform((v) => v || null)
 
 export const registerUserSchema = z.object({
   username: z.string().min(1, 'User name is required').regex(/^[a-zA-Z0-9_-]+$/, 'Username can only contain letters, numbers, underscores, and hyphens'),
@@ -7,7 +11,8 @@ export const registerUserSchema = z.object({
   password: z.string().min(6, 'Password must be at least 6 characters'),
   role: z.enum(['user', 'admin', 'superadmin']).optional().default('user'),
   permissions: z.array(z.enum(PERMISSIONS)).optional(),
-  root_path: z.string().regex(/^\/?([a-zA-Z0-9_\-\/]+)$/, 'Invalid path format').optional()
+  root_path: z.string().regex(/^\/?([a-zA-Z0-9_\-\/]+)$/, 'Invalid path format').optional(),
+  description: description.optional(),
 }).strict();
 
 export const loginUserSchema = z.object({
@@ -21,7 +26,8 @@ export const updateUserSchema = z.object({
   password: z.string().min(6, 'Password must be at least 6 characters').optional(),
   role: z.enum(['user', 'admin', 'superadmin']).optional(),
   permissions: z.array(z.enum(PERMISSIONS)).optional(),
-  root_path: z.string().regex(/^\/?([a-zA-Z0-9_\-\/]+)$/, 'Invalid path format').optional()
+  root_path: z.string().regex(/^\/?([a-zA-Z0-9_\-\/]+)$/, 'Invalid path format').optional(),
+  description: description.optional(),
 }).strict();
 
 export const deleteUserSchema = z.object({

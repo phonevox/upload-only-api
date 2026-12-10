@@ -1,8 +1,8 @@
 import { useEffect, useState } from 'react'
 import { errorText } from '../api'
-import { useAppearance } from '../appearance'
-import { contrast, deriveTokens, FONTS, PRESETS, TOKENS, type Appearance, type Base, type FontId, type Mode, type Scheme, type Token, type Tokens } from '../theme'
-import { Button, Card, ConfirmDialog, cx, PageHeader, Select, useToast } from '../ui/ui'
+import { leonardoGlitch, useAppearance } from '../appearance'
+import { contrast, deriveTokens, FONTS, isDarkOnly, PRESETS, TOKENS, type Appearance, type Base, type FontId, type Mode, type Scheme, type Token, type Tokens } from '../theme'
+import { Button, Card, ConfirmDialog, cx, PageHeader, Select, useToast, UnsavedBar } from '../ui/ui'
 
 const MODES: { id: Mode; label: string }[] = [
   { id: 'system', label: 'sistema' },
@@ -125,13 +125,14 @@ export function AppearancePage() {
     <>
       <PageHeader title="aparência" description="Suas cores no painel, salvas na sua conta." />
 
-      <div className="flex flex-col gap-8">
+      <div className="flex flex-col gap-12">
       <Card title="modo">
-        <Tabs label="Modo do tema" value={draft.mode} options={MODES} onChange={(mode) => update({ mode })} />
+        <Tabs label="Modo do tema" value={draft.mode} options={MODES} onChange={(mode) => { if (isDarkOnly(draft) && mode !== 'dark') leonardoGlitch(toast); update({ mode }) }} />
       </Card>
 
       <Card title="presets">
-        <ul className="[&>li:nth-child(even)]:bg-surface-2 [&>li:nth-child(odd)]:bg-surface">
+        {/* lado a lado em tela larga; cada item tem fundo próprio (sem zebra, que não faz sentido em grade) */}
+        <ul className="grid gap-1 sm:grid-cols-2 lg:grid-cols-3">
           {PRESETS.map((p) => {
             const on = draft.preset === p.id
             return (
@@ -140,7 +141,7 @@ export function AppearancePage() {
                   type="button"
                   aria-pressed={on}
                   onClick={() => update({ preset: p.id, base: p.base, advanced: undefined })}
-                  className={cx('flex w-full items-center gap-3 px-3.5 py-2.5 text-left hover:underline', on ? 'bg-accent text-accent-ink' : 'hover:bg-hover hover:text-hover-ink')}
+                  className={cx('flex w-full items-center gap-3 px-3.5 py-2.5 text-left hover:underline', on ? 'bg-accent text-accent-ink' : 'bg-surface hover:bg-hover hover:text-hover-ink')}
                 >
                   <span className="flex">{[p.base.bgDark, p.base.bgLight, p.base.c30, p.base.c10].map((c, i) => <Swatch key={i} color={c} />)}</span>
                   {p.name}
@@ -152,7 +153,8 @@ export function AppearancePage() {
         </ul>
       </Card>
 
-      <Card title="cores (60-30-10)">
+      <Card title="cores">
+        <p className="mb-3 text-sm text-muted">Se nenhum preset te agradar, monte o seu aqui: mude as cores uma a uma.</p>
         <div className="overflow-x-auto">
           <table className="zebra">
             <tbody>
@@ -204,17 +206,13 @@ export function AppearancePage() {
 
       </div>
 
-      <div className="sticky bottom-0 z-20 -mx-4 mt-8 flex flex-wrap items-center justify-between gap-2 bg-nav px-4 py-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] sm:mx-0">
+      <div className="mt-8">
         <Button variant="secondary" onClick={() => setConfirmReset(true)} disabled={pending}>restaurar padrão</Button>
-        <div className="flex items-center gap-1">
-          {dirty && <span className="mr-2 text-sm text-muted">alterações não salvas</span>}
-          <Button variant="secondary" onClick={() => setDraft(null)} disabled={!dirty || pending}>descartar</Button>
-          <Button variant="primary" onClick={() => void submit()} pending={pending} disabled={!dirty}>[salvar]</Button>
-        </div>
       </div>
+      <UnsavedBar dirty={dirty} pending={pending} onDiscard={() => setDraft(null)} onSave={() => void submit()} />
 
       <ConfirmDialog open={confirmReset} title="Voltar ao tema padrão?" confirmLabel="Restaurar" pending={pending} onCancel={() => setConfirmReset(false)} onConfirm={() => void doReset()}>
-        Suas cores salvas são apagadas e o painel volta ao preset lima + violeta, seguindo o tema do sistema.
+        Suas cores salvas são apagadas e o painel volta ao preset padrão (uoe), seguindo o tema do sistema.
       </ConfirmDialog>
     </>
   )
