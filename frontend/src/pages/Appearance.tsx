@@ -154,6 +154,7 @@ export function AppearancePage() {
       </Card>
 
       <Card title="cores">
+        <p className="mb-3 text-sm text-muted">Se nenhum preset te agradar, monte o seu aqui: mude as cores uma a uma.</p>
         <div className="overflow-x-auto">
           <table className="zebra">
             <tbody>
