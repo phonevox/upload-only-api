@@ -204,8 +204,9 @@ function ConfigForm({ saved, onSaved }: { saved: RotatorConfig; onSaved: (c: Rot
 
       {/* 4. técnico */}
       <details className="group" open={!!err('concurrency')}>
-        <summary className="cursor-pointer text-sm font-bold"><span className="text-link">##</span> avançado</summary>
-        <div className="mt-3">
+        {/* mesmo nível e formato dos outros blocos (####), fechado por padrão */}
+        <summary className="cursor-pointer text-sm font-bold lowercase"><span className="text-link">####</span> avançado</summary>
+        <div className="mt-2 sm:ml-[0.3rem] sm:border-l-2 sm:border-line sm:pl-[2.2rem]">
           <Field label="Pedidos ao Drive em paralelo" error={err('concurrency')} help="Entre 1 e 20. Mais deixa a rotação rápida, mas o Drive pode começar a recusar.">
             {(f) => <Input id={f.id} aria-describedby={f.describedBy} aria-invalid={f.invalid} type="number" inputMode="numeric" min={1} max={20} value={d.concurrency} onChange={(e) => set('concurrency', e.target.value)} className="sm:max-w-32" />}
           </Field>
