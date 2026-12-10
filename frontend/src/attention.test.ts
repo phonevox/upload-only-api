@@ -11,7 +11,7 @@ describe('attention', () => {
   })
   it('sem worker, sem pasta e última execução com falhas', () => {
     const a = attention({ workers: [], running: null, queued: [], lastRun: run({ failureCount: 2 }) }, cfg({ clientsFolderId: null }))
-    expect(a.map((x) => x.path)).toEqual(['/rotator', '/config/retencao', '/runs/r1'])
+    expect(a.map((x) => x.path)).toEqual(['/rotator', '/settings/retention', '/runs/r1'])
     expect(a[2].text).toContain('2 falhas')
   })
   it('última execução falhou', () => {
@@ -31,7 +31,7 @@ describe('attention com alertas das centrais', () => {
       '2 centrais estão sem backup há mais de 48 h.',
       '1 central enviou de mais de um IP nos últimos 7 dias.',
     ])
-    expect(a.every((x) => x.path === '/contas/centrais')).toBe(true)
+    expect(a.every((x) => x.path === '/accounts/centrals')).toBe(true)
   })
   it('sem alerta, nada muda', () => {
     expect(attention(ok, cfg(), { stale: [], multiIp: [], staleHours: 48, ipWindowDays: 7 } as never)).toEqual([])

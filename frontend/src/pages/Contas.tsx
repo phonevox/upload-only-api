@@ -9,9 +9,9 @@ import { UsersPage } from './Users'
 export function ContasPage({ section }: { section?: string }) {
   const { user } = useAuth()
   const sections = [
-    can(user, 'users.list') && { id: 'usuarios', label: 'usuários', node: <UsersPage /> },
-    can(user, 'panel.view') && { id: 'centrais', label: 'centrais', node: <CentraisPage /> },
-    can(user, 'panel.view') && { id: 'chaves', label: 'chaves', node: <ChavesPage /> },
+    can(user, 'users.list') && { id: 'users', label: 'usuários', node: <UsersPage /> },
+    can(user, 'panel.view') && { id: 'centrals', label: 'centrais', node: <CentraisPage /> },
+    can(user, 'panel.view') && { id: 'keys', label: 'chaves', node: <ChavesPage /> },
   ].filter((s) => !!s)
-  return <SectionedPage title="contas" base="/contas" current={sections.some((s) => s.id === section) ? section : undefined} sections={sections} />
+  return <SectionedPage title="contas" base="/accounts" current={sections.some((s) => s.id === section) ? section : undefined} sections={sections} />
 }

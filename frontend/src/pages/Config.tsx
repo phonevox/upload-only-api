@@ -9,9 +9,9 @@ import { RetentionPage } from './Retention'
 export function ConfigPage({ section }: { section?: string }) {
   const { user } = useAuth()
   const sections = [
-    can(user, 'panel.view') && { id: 'retencao', label: 'retenção', node: <RetentionPage /> },
-    can(user, 'panel.view') && { id: 'alertas', label: 'alertas', node: <AlertsPage /> },
-    { id: 'aparencia', label: 'aparência', node: <AppearancePage /> },
+    can(user, 'panel.view') && { id: 'retention', label: 'retenção', node: <RetentionPage /> },
+    can(user, 'panel.view') && { id: 'alerts', label: 'alertas', node: <AlertsPage /> },
+    { id: 'appearance', label: 'aparência', node: <AppearancePage /> },
   ].filter((s) => !!s)
-  return <SectionedPage title="config" base="/config" current={sections.some((s) => s.id === section) ? section : undefined} sections={sections} />
+  return <SectionedPage title="config" base="/settings" current={sections.some((s) => s.id === section) ? section : undefined} sections={sections} />
 }
