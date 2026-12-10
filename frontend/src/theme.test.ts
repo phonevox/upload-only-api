@@ -25,8 +25,8 @@ describe('deriveTokens', () => {
   })
   it('accent e hover são exatamente as cores 10 e 30', () => {
     const t = deriveTokens(PRESETS[0].base, 'light')
-    expect(t.accent).toBe('#c3f26b')
-    expect(t.hover).toBe('#b7a4ff')
+    expect(t.accent).toBe('#1954b3')
+    expect(t.hover).toBe('#ff70fa')
     expect(t.bg).toBe('#f3f1ec')
   })
 })

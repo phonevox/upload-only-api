@@ -20,14 +20,20 @@ export interface Appearance {
 }
 
 const BG = { bgDark: '#121314', bgLight: '#f3f1ec' }
+// o id fica igual para sempre (é o que vai salvo na preferência de cada um); o nome pode mudar
 export const PRESETS: { id: string; name: string; base: Base }[] = [
-  { id: 'lima-violeta', name: 'lima + violeta', base: { ...BG, c30: '#b7a4ff', c10: '#c3f26b' } },
-  { id: 'laranja-lilas', name: 'laranja + lilás', base: { ...BG, c30: '#d9a8ff', c10: '#ff9e5e' } },
-  { id: 'ambar-ciano', name: 'âmbar + ciano', base: { ...BG, c30: '#6fe3d6', c10: '#ffbf3c' } },
-  { id: 'ciano-rosa', name: 'ciano + rosa', base: { ...BG, c30: '#f2a7c3', c10: '#8fd6dc' } },
+  { id: 'uoe', name: 'uoe', base: { ...BG, c30: '#ff70fa', c10: '#1954b3' } },
+  { id: 'laranja-lilas', name: 'dacctal', base: { ...BG, c30: '#d9a8ff', c10: '#ff9e5e' } },
+  { id: 'lima-violeta', name: 'terminal', base: { ...BG, c30: '#b7a4ff', c10: '#c3f26b' } },
+  { id: 'ambar-ciano', name: 'fósforo', base: { ...BG, c30: '#6fe3d6', c10: '#ffbf3c' } },
+  { id: 'ciano-rosa', name: 'algodão-doce', base: { ...BG, c30: '#f2a7c3', c10: '#8fd6dc' } },
+  { id: 'por-do-sol', name: 'pôr do sol', base: { ...BG, c30: '#ff8f70', c10: '#ffd166' } },
+  { id: 'oceano', name: 'oceano', base: { ...BG, c30: '#7fb8ff', c10: '#4fd1c5' } },
+  { id: 'floresta', name: 'floresta', base: { ...BG, c30: '#a3c98a', c10: '#e9c46a' } },
+  { id: 'morango', name: 'morango', base: { ...BG, c30: '#ff8fab', c10: '#ff4d6d' } },
 ]
 
-export const DEFAULT_APPEARANCE: Appearance = { v: 1, mode: 'system', preset: 'lima-violeta', base: PRESETS[0].base, font: 'jetbrains-mono' }
+export const DEFAULT_APPEARANCE: Appearance = { v: 1, mode: 'system', preset: 'uoe', base: PRESETS[0].base, font: 'jetbrains-mono' }
 
 export const FONTS: Record<FontId, { name: string; stack: string }> = {
   'jetbrains-mono': { name: 'JetBrains Mono', stack: "'JetBrains Mono', ui-monospace, monospace" },

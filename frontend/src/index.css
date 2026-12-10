@@ -3,22 +3,22 @@
 /*
   Tokens do painel. Use só estes nomes (bg-surface, text-muted, text-link, ...), nunca hex solto.
   Os valores reais vêm de --t-* no <html>, escritos pelo appearance.tsx (cores do usuário) e pelo
-  script inline do index.html (cache, antes do React). O fallback é o preset padrão "lima + violeta".
+  script inline do index.html (cache, antes do React). O fallback é o preset padrão "uoe".
 */
 @theme {
   --color-bg: var(--t-bg, light-dark(#f3f1ec, #121314));
   --color-surface: var(--t-surface, light-dark(#eae8e3, #1b1c1d));
   --color-surface-2: var(--t-surface-2, light-dark(#e2e0dc, #232424));
-  --color-row-hover: var(--t-row-hover, light-dark(#ebe6ef, #292735));
+  --color-row-hover: var(--t-row-hover, light-dark(#f5dfee, #332034));
   --color-nav: var(--t-nav, light-dark(#eae8e3, #1b1c1d));
   --color-line: var(--t-line, light-dark(#cbc9c5, #3b3b3b));
   --color-ink: var(--t-ink, light-dark(#141414, #f4f2ee));
-  --color-muted: var(--t-muted, light-dark(#646462, #a3a2a0));
-  --color-accent: var(--t-accent, light-dark(#c3f26b, #c3f26b));
-  --color-accent-ink: var(--t-accent-ink, light-dark(#141414, #141414));
-  --color-hover: var(--t-hover, light-dark(#b7a4ff, #b7a4ff));
+  --color-muted: var(--t-muted, light-dark(#60605e, #a3a2a0));
+  --color-accent: var(--t-accent, light-dark(#1954b3, #1954b3));
+  --color-accent-ink: var(--t-accent-ink, light-dark(#f4f2ee, #f4f2ee));
+  --color-hover: var(--t-hover, light-dark(#ff70fa, #ff70fa));
   --color-hover-ink: var(--t-hover-ink, light-dark(#141414, #141414));
-  --color-link: var(--t-link, light-dark(#5a6d37, #c3f26b));
+  --color-link: var(--t-link, light-dark(#1954b3, #7193cb));
   --color-danger: var(--t-danger, light-dark(#b4231a, #ff7a6e));
   --color-success: var(--t-success, light-dark(#1f7a2e, #8fd98a));
   --color-warning: var(--t-warning, light-dark(#e8c53a, #f2d36b));
