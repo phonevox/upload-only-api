@@ -669,8 +669,9 @@ export function Card({ title, actions, children, className }: { title?: string; 
           {actions}
         </header>
       )}
-      {/* recuo de "#### " (5 caracteres de text-sm) ou "## " (3): o conteúdo fica sob a palavra do título */}
-      <div className={cx(title && (depth > 0 ? 'sm:pl-[2.625rem]' : 'sm:pl-[1.575rem]'))}>{children}</div>
+      {/* conteúdo recuado sob a palavra do título, com uma linha na margem do recuo: onde a linha acaba,
+          o bloco acabou ("#### " = 5 caracteres de text-sm; "## " = 3) */}
+      <div className={cx(title && 'sm:border-l-2 sm:border-line', title && (depth > 0 ? 'sm:ml-[0.3rem] sm:pl-[2.2rem]' : 'sm:ml-[0.3rem] sm:pl-[1.15rem]'))}>{children}</div>
     </section>
   )
 }
@@ -727,7 +728,8 @@ export function SectionedPage({ title, base, current, sections }: { title: strin
         </div>
       </nav>
       <SectionDepth.Provider value={1}>
-        <div className="flex flex-col gap-16">
+        {/* entre uma seção e a próxima, uma linha forte: marca onde uma termina e a outra começa */}
+        <div className="flex flex-col gap-12 [&>section+section]:border-t-2 [&>section+section]:border-line [&>section+section]:pt-12">
           {sections.map((s) => (
             <section key={s.id} id={`sec-${s.id}`} ref={(el) => { refs.current[s.id] = el }} aria-label={s.label} className="scroll-mt-16">
               {s.node}
