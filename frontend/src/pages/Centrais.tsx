@@ -70,7 +70,7 @@ export function CentraisPage() {
     <PullToRefresh onRefresh={() => list.reload()}>
       <PageHeader
         title="centrais"
-        description="Contas de serviço que as centrais usam para mandar backup. Cada uma só sobe arquivos na própria pasta e não entra no painel."
+        description="contas de serviço, com permissão apenas de mandar backups para a própria pasta."
         actions={<>
           <RefreshButton onClick={() => void list.reload()} pending={list.loading} />
           {canOperate && <Button variant="primary" onClick={() => setEditing('new')}><IconPlus /> Nova central</Button>}
