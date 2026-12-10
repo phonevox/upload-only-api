@@ -15,6 +15,9 @@ const LABELS: Record<string, string> = {
   'rotator.run': 'execução do rotator',
   upload: 'enviou arquivo',
   'auth.logout': 'saiu do painel',
+  'service.key.create': 'criou chave de provisionamento',
+  'service.key.revoke': 'revogou chave de provisionamento',
+  'service.key.delete': 'apagou chave de provisionamento',
   'auth.session_expired': 'sessão expirou',
 }
 

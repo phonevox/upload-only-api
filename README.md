@@ -79,9 +79,18 @@ Só admin e superadmin entram. **Cada login invalida o token anterior do mesmo u
 
 ### Contas de serviço (centrais)
 
-Cada central de cliente pode ter uma conta de serviço própria, criada no painel em `#/centrais`. Ela tem um token `uoe_svc_…` que não expira, não é derrubado por login nenhum e só serve para `POST /v1/upload`, sempre dentro da pasta da conta; não entra no painel nem em outra rota. O token aparece uma vez só, ao criar ou ao gerar um novo (o banco guarda apenas o hash). Na central, rode o `pvx autobackup` e escolha "Usar um token já autenticado".
+Cada central de cliente pode ter uma conta de serviço própria, criada no painel em `#/centrais`. Ela tem um token `uoe_svc_…` que não expira, não é derrubado por login nenhum e só serve para `POST /v1/upload`, sempre dentro da pasta da conta; não entra no painel nem em outra rota. O token aparece uma vez só, ao criar ou ao gerar um novo (o banco guarda apenas o hash). Na central, rode o `pvx autobackup setup` e cole o token.
 
 Revogar bloqueia a central sem apagar a conta, e reativar devolve o mesmo token. As centrais configuradas antes disso, com conta de usuário, continuam funcionando como sempre.
+
+### Chaves de provisionamento
+
+Para o técnico criar a central pela própria central, sem senha de admin: em contas → chaves, crie uma chave `uoe_prv_…` (precisa de `panel.operate`). Na central, o `pvx autobackup setup` pede a chave, o nome e a pasta, e chama `POST /v1/provision/centrals`, que cria a conta de serviço e devolve o token dela.
+
+- A chave só cria centrais: não entra no painel, não envia backup, não lista nada.
+- Central que já existe dá `409`, e nada muda nela: uma chave vazada não derruba nenhuma central. Para reinstalar, gere um token novo no painel.
+- A rota fica aberta para qualquer IP no nginx (como o `/v1/upload`); o resto da API segue o `PANEL_ALLOWED_IPS`.
+- Revogar ou apagar a chave não afeta as centrais criadas com ela.
 
 ### Permissões
 

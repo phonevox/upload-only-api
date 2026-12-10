@@ -3,7 +3,7 @@ import { audit } from './index.js';
 /** Quem fez, a partir da requisição: pessoa, conta de serviço ou ninguém (não autenticado). */
 export function actorOf(req) {
   const u = req.user;
-  return { actorType: u?.kind === 'service' ? 'service' : 'user', actor: u?.username ?? null, ip: req.ip ?? null };
+  return { actorType: u?.kind === 'service' || u?.kind === 'provisioner' ? 'service' : 'user', actor: u?.username ?? null, ip: req.ip ?? null };
 }
 
 /** audit() com o ator e o IP da requisição. Não precisa de await. */

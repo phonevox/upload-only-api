@@ -151,7 +151,7 @@ function TokenDialog({ issued, onClose }: { issued: Issued; onClose: () => void 
   return (
     <Dialog open sticky onClose={onClose} title={`token de ${issued.account.name}`} footer={<Button variant="primary" onClick={onClose}>já copiei</Button>}>
       <div className="flex flex-col gap-3 text-sm">
-        <p>Este token não aparece de novo. Na central, rode o <code>pvx autobackup</code> e escolha “Usar um token já autenticado”.</p>
+        <p>Este token não aparece de novo. Na central, rode o <code>pvx autobackup setup</code> e cole o token quando ele pedir.</p>
         <div className="flex items-center gap-2 bg-surface px-3 py-2">
           <code className="min-w-0 flex-1 font-mono break-all select-all">{issued.token}</code>
           <Button onClick={() => void copy()}>copiar</Button>
