@@ -83,11 +83,20 @@ function RoseLine({ text, line }: { text: string; line: number }) {
   )
 }
 
-/** Sobre: uma rosa no meio da tela e a dedicatória lá embaixo. */
+/** Sobre: a dedicatória em cima, a rosa no meio da tela e o crédito dela embaixo. */
 export function AboutPage() {
   return (
     <section aria-labelledby="about-title" className="flex min-h-[calc(100dvh-14rem)] flex-col items-center">
       <h1 id="about-title" className="sr-only">sobre</h1>
+
+      <header className="flex flex-col items-center gap-1 pt-2 text-center text-sm text-muted">
+        <p>
+          feito por <a className="link" href="https://github.com/adriankubinyete" target="_blank" rel="noopener">adrian</a>, com uma mão do claude
+        </p>
+        <p>
+          visual inspirado no cgit do <a className="link" href="https://git.symlinx.net/" target="_blank" rel="noopener">dacctal</a>
+        </p>
+      </header>
 
       <div className="flex flex-1 items-center justify-center py-8">
         <pre role="img" aria-label="Uma rosa vermelha com folhas, desenhada com caracteres por Susie Oviatt." className="text-left text-[clamp(6px,1.9vw,13px)] leading-[1.15] font-bold">
@@ -95,13 +104,8 @@ export function AboutPage() {
         </pre>
       </div>
 
-      <footer className="flex flex-col items-center gap-1 pb-6 text-center text-sm text-muted">
-        <p>
-          feito por <a className="link" href="https://github.com/adriankubinyete" target="_blank" rel="noopener">adrian</a>, com uma mão do claude
-        </p>
-        <p>
-          visual inspirado no cgit do <a className="link" href="https://git.symlinx.net/" target="_blank" rel="noopener">dacctal</a> · rosa por susie oviatt
-        </p>
+      <footer className="pb-6 text-center text-xs text-muted">
+        <p>rosa por susie oviatt</p>
       </footer>
     </section>
   )
