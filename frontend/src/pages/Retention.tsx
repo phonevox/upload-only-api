@@ -171,6 +171,8 @@ function ConfigForm({ saved, onSaved }: { saved: RotatorConfig; onSaved: (c: Rot
       <HoverTip text={noTargets ? 'Nada para rotacionar ainda. Configure a pasta de clientes ou adicione as pastas que devem ser rotacionadas.' : undefined}>
       {noTargets && <p className="sr-only">Configure a pasta de clientes ou adicione as pastas que devem ser rotacionadas para liberar o resto.</p>}
       <fieldset disabled={noTargets} className="flex min-w-0 flex-col gap-12 disabled:pointer-events-none disabled:opacity-50">
+      {/* bento: os dois blocos estreitos lado a lado em tela larga (a barra de cada um fica na margem dele) */}
+      <div className="grid gap-12 lg:grid-cols-2 lg:gap-x-16">
       {/* 2. quanto tempo */}
       <Card title="Retenção">
         <div className="flex flex-col gap-4">
@@ -201,9 +203,10 @@ function ConfigForm({ saved, onSaved }: { saved: RotatorConfig; onSaved: (c: Rot
           </fieldset>
         </div>
       </Card>
+      </div>
 
       {/* 4. técnico */}
-      <details className="group" open={!!err('concurrency')}>
+      <details className="group sm:-ml-4 sm:border-l-2 sm:border-line sm:pl-[calc(1rem-2px)]" open={!!err('concurrency')}>
         {/* mesmo nível e formato dos outros blocos (####), fechado por padrão */}
         <summary className="cursor-pointer text-sm font-bold lowercase"><span className="text-link">####</span> avançado</summary>
         <div className="mt-3">

@@ -660,7 +660,7 @@ export function Card({ title, actions, children, className }: { title?: string; 
   const depth = useContext(SectionDepth)
   const H = depth > 0 ? 'h3' : 'h2'
   return (
-    <section className={className}>
+    <section className={cx(depth > 0 && title && 'sm:-ml-4 sm:border-l-2 sm:border-line sm:pl-[calc(1rem-2px)]', className)}>
       {title && (
         <header className="mb-2 flex items-center justify-between gap-3">
           <H className="text-sm font-bold lowercase"><span className="text-link">{depth > 0 ? '####' : '##'}</span> {title}</H>
@@ -724,12 +724,15 @@ export function SectionedPage({ title, base, current, sections }: { title: strin
         </div>
       </nav>
       <SectionDepth.Provider value={1}>
-        {/* entre uma seção e a próxima, uma linha forte: marca onde uma termina e a outra começa */}
-        <div className="flex flex-col gap-12 [&>section+section]:border-t-2 [&>section+section]:border-line [&>section+section]:pt-12">
-          {sections.map((s) => (
-            <section key={s.id} id={`sec-${s.id}`} ref={(el) => { refs.current[s.id] = el }} aria-label={s.label} className="scroll-mt-16">
-              {s.node}
-            </section>
+        {/* entre uma seção e a próxima, um separador ///// (decorativo: o leitor de tela pula) */}
+        <div className="flex flex-col gap-12">
+          {sections.map((s, i) => (
+            <Fragment key={s.id}>
+              {i > 0 && <div aria-hidden="true" className="overflow-hidden text-sm whitespace-nowrap text-line select-none">{'/'.repeat(400)}</div>}
+              <section id={`sec-${s.id}`} ref={(el) => { refs.current[s.id] = el }} aria-label={s.label} className="scroll-mt-16">
+                {s.node}
+              </section>
+            </Fragment>
           ))}
         </div>
       </SectionDepth.Provider>
