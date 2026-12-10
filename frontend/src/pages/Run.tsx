@@ -4,7 +4,7 @@ import type { FolderSummary, RunDetail } from '../api'
 import { formatDateTime, formatDuration, plural } from '../format'
 import { href } from '../router'
 import { useInterval, useResource } from '../useResource'
-import { Alert, Badge, Card, Empty, ErrorState, Input, PageHeader, PullToRefresh, RefreshButton, Select, Skeleton } from '../ui/ui'
+import { Alert, Badge, Card, Empty, ErrorState, PageHeader, PullToRefresh, RefreshButton, Select, Skeleton, SearchInput } from '../ui/ui'
 import { DryRunBadge, sourceLabel, StatusBadge } from './runs'
 
 type Health = 'anchored' | 'excess' | 'starting' | 'healthy'
@@ -101,7 +101,7 @@ function Result({ r }: { r: RunDetail }) {
 
       <Card title={`Pastas (${folders.length})`}>
         <div className="mb-3 flex flex-col gap-2 sm:flex-row">
-          <Input type="search" aria-label="Buscar pasta" placeholder="Buscar pasta…" value={q} onChange={(e) => setQ(e.target.value)} className="sm:flex-1" />
+          <SearchInput aria-label="Buscar pasta" placeholder="Buscar pasta…" value={q} onValue={setQ} className="sm:flex-1" />
           <Select aria-label="Filtrar por saúde" value={health} onChange={(e) => setHealth(e.target.value as Health | '')} className="sm:w-52">
             <option value="">Todas</option>
             {(Object.keys(HEALTH) as Health[]).map((h) => <option key={h} value={h}>{HEALTH[h].label} ({folders.filter((f) => f.health === h).length})</option>)}
