@@ -4,6 +4,7 @@ import { api, errorText } from './api'
 import { useAuth } from './auth'
 import { appearanceFor, cachePayload, DEFAULT_APPEARANCE, isDarkOnly, nextMode, parseAppearance, resolve, type Appearance, type Scheme, type Tokens } from './theme'
 import { useToast } from './ui/ui'
+import { setFavicon } from './favicon'
 
 const CACHE_KEY = 'uoe.appearance'
 const QUERY = '(prefers-color-scheme: dark)'
@@ -59,6 +60,9 @@ export function AppearanceProvider({ children }: { children: ReactNode }) {
     if (!saved && !draft) return
     paint(resolved.tokens, resolved.font, resolved.scheme)
   }, [resolved, saved, draft])
+
+  // ícone da aba nas cores do tema (inclusive no rascunho da tela Aparência, para ver como fica)
+  useEffect(() => setFavicon({ bg: resolved.tokens.bg, accent: resolved.tokens.accent }), [resolved])
 
   // só o salvo vai para o cache (o rascunho da tela Aparência não)
   useEffect(() => {
