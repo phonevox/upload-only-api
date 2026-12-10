@@ -39,21 +39,44 @@ mmmmmmmmmmm;%%;mmmvv%;vvmmm;%mmmmmmmmmmmmmm'
                       ;;;;`.split('\n')
 
 /**
- * Flor (vermelho): linhas 0 a 14, e o resto da linha 15 a partir da coluna 14.
- * Sépalas, folhas e caule (verde): o `.;;` do começo da linha 15 e tudo da linha 16 em diante.
+ * Flor: linhas 0 a 14, e o resto da linha 15 a partir da coluna 14.
+ * Sépalas, folhas e caule: o `.;;` do começo da linha 15 e tudo da linha 16 em diante.
  */
 const isBloom = (line: number, col: number) => line < 15 || (line === 15 && col >= 14)
 
-/** Uma linha em dois trechos no máximo (flor e verde), sem um <span> por caractere. */
+// tons a partir das cores do tema (acompanham a aparência de cada um)
+const mixWith = (base: string, other: string, pct: number) => `color-mix(in oklab, var(${base}) ${pct}%, ${other})`
+const TONES = {
+  petal: 'var(--color-danger)', // m: o vermelho da pétala
+  light: mixWith('--color-danger', 'var(--color-ink)', 70), // v: luz
+  deep: mixWith('--color-danger', 'black', 65), // n: dobra funda
+  shadow: mixWith('--color-danger', 'var(--color-bg)', 55), // % e ;: sombra entre pétalas
+  rim: mixWith('--color-danger', 'var(--color-ink)', 50), // . , ' `: borda
+  leaf: 'var(--color-success)', // ;: folha
+  stem: mixWith('--color-success', 'black', 65), // :: caule
+  tip: mixWith('--color-success', 'var(--color-ink)', 60), // . , ' `: ponta
+} as const
+type Tone = keyof typeof TONES
+
+/** O tom de cada caractere: na flor, pelo tipo de traço; na folhagem, folha, caule ou ponta. */
+function toneOf(line: number, col: number, ch: string): Tone {
+  if (isBloom(line, col)) return ch === 'm' ? 'petal' : ch === 'v' ? 'light' : ch === 'n' ? 'deep' : ch === '%' || ch === ';' ? 'shadow' : 'rim'
+  return ch === ';' ? 'leaf' : ch === ':' ? 'stem' : 'tip'
+}
+
+/** Uma linha em trechos do mesmo tom (espaço segue o tom anterior: não muda nada na tela). */
 function RoseLine({ text, line }: { text: string; line: number }) {
-  const cut = line < 15 ? text.length : line === 15 ? 14 : 0
+  const runs: { tone: Tone; text: string }[] = []
+  for (let col = 0; col < text.length; col++) {
+    const ch = text[col]
+    const tone = ch === ' ' && runs.length ? runs[runs.length - 1].tone : toneOf(line, col, ch)
+    const last = runs[runs.length - 1]
+    if (last && last.tone === tone) last.text += ch
+    else runs.push({ tone, text: ch })
+  }
   return (
     <>
-      {cut < text.length && cut > 0 ? (
-        <><span className="text-success">{text.slice(0, cut)}</span><span className="text-danger">{text.slice(cut)}</span></>
-      ) : (
-        <span className={isBloom(line, 0) ? 'text-danger' : 'text-success'}>{text}</span>
-      )}
+      {runs.map((r, i) => <span key={i} style={{ color: TONES[r.tone] }}>{r.text}</span>)}
       {'\n'}
     </>
   )
