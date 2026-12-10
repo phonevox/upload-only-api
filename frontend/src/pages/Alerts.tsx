@@ -108,19 +108,16 @@ function AlertsForm({ saved, onSaved }: { saved: AlertConfig; onSaved: (c: Alert
               )}
             </Field>
             {/* sem webhook (salvo ou digitado agora) não há para onde mandar: a opção fica travada */}
-            <Checkbox
-              checked={d.discordEnabled && hasWebhook}
-              disabled={!hasWebhook}
-              onChange={(e) => set('discordEnabled', e.target.checked)}
-              label="Enviar resumos diários"
-              tip={hasWebhook ? undefined : 'Configure o webhook acima primeiro.'}
-              help="Um resumo por dia, no horário abaixo, só quando há algum alerta."
-            />
-            <fieldset disabled={!d.discordEnabled || !hasWebhook} className="min-w-0 disabled:opacity-50">
-              <Field label="Horário do resumo" error={errors.sendTime}>
-                {(f) => <Input id={f.id} aria-describedby={f.describedBy} aria-invalid={f.invalid} type="time" value={d.sendTime} onChange={(e) => set('sendTime', e.target.value)} className="sm:max-w-32" />}
-              </Field>
-            </fieldset>
+            <div title={hasWebhook ? undefined : 'Configure o webhook acima primeiro.'}>
+              <div className="flex flex-wrap items-center gap-2 text-sm">
+                <Checkbox checked={d.discordEnabled && hasWebhook} disabled={!hasWebhook} onChange={(e) => set('discordEnabled', e.target.checked)} label="Enviar resumo diário às" tip={hasWebhook ? undefined : 'Configure o webhook acima primeiro.'} />
+                <span className="w-32 shrink-0">
+                  <Input aria-label="Horário do resumo diário" aria-invalid={!!errors.sendTime} type="time" value={d.sendTime} onChange={(e) => set('sendTime', e.target.value)} disabled={!d.discordEnabled || !hasWebhook} className="disabled:opacity-50" />
+                </span>
+                <Help text="Um resumo por dia, nesse horário, só quando há algum alerta." />
+              </div>
+              {errors.sendTime && <p className="mt-1 text-sm text-danger">{errors.sendTime}</p>}
+            </div>
             <div>
               <div className="flex flex-wrap gap-2">
                 <Button onClick={() => void test('ping')} pending={testing} disabled={!saved.webhookSet || dirty}>Enviar teste</Button>
