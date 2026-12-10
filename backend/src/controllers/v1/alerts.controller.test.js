@@ -116,6 +116,23 @@ describe("POST /v1/alerts/test", () => {
   });
 });
 
+describe("POST /v1/alerts/ping", () => {
+  it("manda só uma mensagem de teste, sem os alertas", async () => {
+    await call("PATCH", "/config", admin, { webhookUrl: WEBHOOK });
+    const res = await call("POST", "/ping", admin);
+    expect(res.statusCode).toBe(200);
+    expect(fetchMock).toHaveBeenCalledOnce();
+    const body = fetchMock.mock.calls[0][1].body;
+    expect(body).toMatch(/teste/i);
+    expect(body).not.toContain("parada");
+  });
+  it("sem webhook: 400; sem panel.configure: 403", async () => {
+    expect((await call("POST", "/ping", admin)).statusCode).toBe(400);
+    expect((await call("POST", "/ping", viewer)).statusCode).toBe(403);
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+});
+
 describe("resumo diário (worker)", () => {
   const tz = "America/Sao_Paulo";
   const at = (iso) => new Date(iso); // 12:00Z = 09:00 em SP

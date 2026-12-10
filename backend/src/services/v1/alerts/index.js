@@ -31,9 +31,7 @@ export async function computeAlerts(now = new Date(), cfg) {
   return { ...buildAlerts({ accounts, uploads, now, staleHours, ipWindowDays }), staleHours, ipWindowDays };
 }
 
-/** Manda o resumo para o webhook. Lança se o Discord recusar (o teste do painel mostra o motivo). */
-export async function sendAlerts(webhookUrl, alerts, { now = new Date(), timezone } = {}) {
-  const embed = alertsEmbed(alerts, { now, staleHours: alerts.staleHours, ipWindowDays: alerts.ipWindowDays, timezone });
+async function postEmbed(webhookUrl, embed) {
   const res = await fetch(webhookUrl, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
@@ -41,6 +39,19 @@ export async function sendAlerts(webhookUrl, alerts, { now = new Date(), timezon
     signal: AbortSignal.timeout(15_000),
   });
   if (!res.ok) throw new Error(`o Discord respondeu ${res.status}: ${(await res.text()).slice(0, 200)}`);
+}
+
+/** Só confere o webhook: uma mensagem curta de teste, sem os alertas. */
+export const sendPing = (webhookUrl, now = new Date()) => postEmbed(webhookUrl, {
+  title: 'UOE: mensagem de teste',
+  description: 'Teste do webhook: se você está lendo isto, os alertas das centrais vão chegar neste canal.',
+  color: 0x6bd88f,
+  timestamp: now.toISOString(),
+});
+
+/** Manda o resumo para o webhook. Lança se o Discord recusar (o teste do painel mostra o motivo). */
+export async function sendAlerts(webhookUrl, alerts, { now = new Date(), timezone } = {}) {
+  await postEmbed(webhookUrl, alertsEmbed(alerts, { now, staleHours: alerts.staleHours, ipWindowDays: alerts.ipWindowDays, timezone }));
 }
 
 /**

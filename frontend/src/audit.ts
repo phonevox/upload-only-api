@@ -23,7 +23,8 @@ const LABELS: Record<string, string> = {
   'user.disable': 'desativou conta',
   'user.enable': 'reativou conta',
   'alerts.update': 'mudou os alertas',
-  'alerts.test': 'testou os alertas',
+  'alerts.test': 'enviou resumo de alertas',
+  'alerts.ping': 'testou o webhook',
 }
 
 export type ActionTone = 'danger' | 'neutral'
