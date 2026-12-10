@@ -29,8 +29,14 @@ describe('sortRows', () => {
 })
 
 describe('nextSort', () => {
-  it('mesma coluna inverte; coluna nova começa no sentido dela', () => {
-    expect(nextSort({ key: 'name', dir: 'asc' }, 'name', 'asc')).toEqual({ key: 'name', dir: 'desc' })
-    expect(nextSort({ key: 'name', dir: 'asc' }, 'at', 'desc')).toEqual({ key: 'at', dir: 'desc' })
+  const initial = { key: 'name', dir: 'asc' } as const
+  it('coluna nova começa no sentido dela; 2º clique inverte; 3º volta ao padrão', () => {
+    const c1 = nextSort(initial, 'at', 'desc', initial)
+    const c2 = nextSort(c1, 'at', 'desc', initial)
+    expect([c1, c2, nextSort(c2, 'at', 'desc', initial)]).toEqual([{ key: 'at', dir: 'desc' }, { key: 'at', dir: 'asc' }, initial])
+  })
+  it('coluna padrão só alterna', () => {
+    const c1 = nextSort(initial, 'name', 'asc', initial)
+    expect([c1, nextSort(c1, 'name', 'asc', initial)]).toEqual([{ key: 'name', dir: 'desc' }, initial])
   })
 })

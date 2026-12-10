@@ -1,6 +1,7 @@
 import { Children, createContext, Fragment, useCallback, useContext, useEffect, useId, useRef, useState, type ReactNode, type ButtonHTMLAttributes, type InputHTMLAttributes, type SelectHTMLAttributes } from 'react'
 import { IconArrowDown, IconPlus, IconRefresh } from './icons'
 import { navigate } from '../router'
+import { paginate } from '../paging'
 
 const cx = (...c: (string | false | null | undefined)[]) => c.filter(Boolean).join(' ')
 
@@ -92,10 +93,10 @@ export function Checkbox({ label, hint, tip, help, ...p }: InputHTMLAttributes<H
  * Balão ancorado num elemento: aparece no hover e no foco do teclado; o texto também é lido
  * pelo leitor de tela. Vai para a camada de cima (Popover API), então diálogo com rolagem não corta.
  */
-export function Tip({ text, children, label, className, id, onlyIfClipped }: { text: string; children: ReactNode; label?: string; className?: string; id?: string; onlyIfClipped?: boolean }) {
+export function Tip({ text, children, label, className, id, onlyIfClipped, onClick, hint }: { text: string; children: ReactNode; label?: string; className?: string; id?: string; onlyIfClipped?: boolean; onClick?: () => void; hint?: string }) {
   const ownId = useId().replace(/:/g, '')
   const tipId = id ?? `tip-${ownId}`
-  const anchor = useRef<HTMLSpanElement>(null)
+  const anchor = useRef<HTMLElement>(null)
   const tip = useRef<HTMLSpanElement>(null)
   const show = () => {
     const a = anchor.current, t = tip.current
@@ -109,10 +110,14 @@ export function Tip({ text, children, label, className, id, onlyIfClipped }: { t
     t.style.left = `${Math.min(Math.max(8, r.left), window.innerWidth - t.offsetWidth - 8)}px`
   }
   const hide = () => { if (tip.current?.matches(':popover-open')) tip.current.hidePopover() }
+  const Anchor = onClick ? 'button' : 'span'
   return (
     <>
-      <span
-        ref={anchor}
+      <Anchor
+        ref={anchor as never}
+        // com onClick vira botão de verdade; sem, um span com balão
+        type={onClick ? 'button' : undefined}
+        onClick={onClick}
         // fora da navegação por Tab (atrapalhava quem preenche o formulário); clique e toque ainda focam e abrem
         tabIndex={-1}
         aria-label={label}
@@ -122,11 +127,14 @@ export function Tip({ text, children, label, className, id, onlyIfClipped }: { t
         onFocus={show}
         onBlur={hide}
         onKeyDown={(e) => e.key === 'Escape' && hide()}
-        className={cx('cursor-help', className)}
+        className={cx(onClick ? 'cursor-pointer text-left hover:underline' : 'cursor-help', className)}
       >
         {children}
-      </span>
-      <span ref={tip} id={tipId} role="tooltip" popover="manual" className="pointer-events-none fixed m-0 w-max max-w-80 border-0 bg-ink px-2.5 py-1.5 text-xs font-normal break-words text-bg">
+      </Anchor>
+      <span ref={tip} id={tipId} role="tooltip" popover="manual" className="pointer-events-none fixed m-0 w-max max-w-96 border-0 bg-ink px-2.5 py-1.5 text-xs font-normal break-words text-bg">
+        {/* o que o clique faz, em cima e numa linha própria (na mesma linha empurrava o texto a quebrar).
+            Azul invertido como o balão: claro no tema escuro (azul escuro), escuro no claro (azul claro). */}
+        {hint && <span aria-hidden="true" className="mb-0.5 block font-bold text-[light-dark(#7193cb,#1954b3)]">[{hint}]</span>}
         {text}
       </span>
     </>
@@ -134,9 +142,21 @@ export function Tip({ text, children, label, className, id, onlyIfClipped }: { t
 }
 
 /** Texto que corta com "…" na largura da coluna; o valor inteiro aparece num balão (hover ou toque). */
-export const Clip = ({ text, className }: { text: string; className?: string }) => (
-  <Tip text={text} onlyIfClipped className={cx('block min-w-0 truncate', className)}>{text}</Tip>
-)
+/**
+ * Texto que corta com "…": balão com o texto inteiro.
+ * `copy`: só para valores que a pessoa cola em outro lugar (pasta, email, identificador); aí o balão aparece sempre,
+ * com [clique p/ copiar], e clicar copia. Nome, descrição e afins ficam sem.
+ */
+export function Clip({ text, className, copy: copyable }: { text: string; className?: string; copy?: boolean }) {
+  const toast = useToast()
+  const copy = () => navigator.clipboard.writeText(text).then(
+    () => toast('Copiado.', 'success', text),
+    () => toast('Não deu para copiar; selecione o texto e copie na mão.', 'danger'),
+  )
+  const cls = cx('block max-w-full min-w-0 truncate', className)
+  if (!copyable) return <Tip text={text} onlyIfClipped className={cls}>{text}</Tip>
+  return <Tip text={text} hint="clique p/ copiar" onClick={() => void copy()} className={cls}>{text}</Tip>
+}
 
 /** [?] com balão de ajuda (Tip). */
 export const Help = ({ id, text }: { id?: string; text: string }) => (
@@ -260,20 +280,76 @@ export function SortTh<K extends string>({ k, label, sort, onSort, className }: 
   )
 }
 
+// ---------- Paginação ----------
+/**
+ * Pagina no navegador (a API entrega a lista inteira). `reset`: mudou (busca, filtro, ordem) → volta à página 1.
+ * ponytail: tudo vem num GET só; paginar na API se as listas passarem de alguns milhares.
+ */
+export function usePaged<T>(rows: T[], reset: string, label: string) {
+  const [st, setSt] = useState({ page: 1, reset })
+  const p = paginate(rows, st.reset === reset ? st.page : 1)
+  const go = (page: number) => setSt({ page: Math.min(Math.max(1, page), p.pages), reset })
+  // digitou a página: Enter ou sair do campo pula; texto inválido volta para a atual
+  const jump = (el: HTMLInputElement) => {
+    const n = Number.parseInt(el.value, 10)
+    if (Number.isNaN(n)) el.value = String(p.page)
+    else { go(n); el.value = String(Math.min(Math.max(1, n), p.pages)) }
+  }
+  // vai em cima da lista: a altura das linhas muda de página para página e não pode tirar os botões de baixo do mouse
+  const pager = p.pages > 1 && (
+    <nav aria-label={`Páginas de ${label}`} className="mb-2 flex flex-wrap items-center justify-between gap-2 text-sm">
+      <span className="text-muted" aria-live="polite">{p.from}–{p.to} de {rows.length}</span>
+      <span className="flex items-center">
+        <Button onClick={() => go(1)} disabled={p.page === 1} aria-label="Primeira página">&lt;&lt;</Button>
+        <Button onClick={() => go(p.page - 1)} disabled={p.page === 1} aria-label="Página anterior">&lt;</Button>
+        {/* página atual entre [] como os links: dá para digitar e pular direto */}
+        <label className="inline-flex min-h-9 cursor-text items-center px-2.5 text-link tabular-nums before:content-['['] after:content-[']'] focus-within:bg-hover focus-within:text-hover-ink hover:bg-hover hover:text-hover-ink">
+          <input
+            key={p.page}
+            defaultValue={p.page}
+            inputMode="numeric"
+            aria-label={`Página, de ${p.pages}`}
+            onFocus={(e) => e.currentTarget.select()}
+            onKeyDown={(e) => e.key === 'Enter' && jump(e.currentTarget)}
+            onBlur={(e) => jump(e.currentTarget)}
+            style={{ width: `${String(p.pages).length}ch` }}
+            className="bg-transparent text-right underline decoration-dotted focus:outline-none"
+          />
+          <span aria-hidden="true">/{p.pages}</span>
+        </label>
+        <Button onClick={() => go(p.page + 1)} disabled={p.page === p.pages} aria-label="Próxima página">&gt;</Button>
+        <Button onClick={() => go(p.pages)} disabled={p.page === p.pages} aria-label="Última página">&gt;&gt;</Button>
+      </span>
+    </nav>
+  )
+  return { rows: p.rows, pager }
+}
+
 // ---------- Selo ----------
 // warning tem fundo (destaque, ex.: simulação); caution é só o texto amarelo (um status, ex.: interrompida)
-type Tone = 'neutral' | 'accent' | 'success' | 'warning' | 'caution' | 'danger' | 'solid-accent' | 'solid-hover'
+type Tone = 'neutral' | 'accent' | 'success' | 'warning' | 'caution' | 'danger'
 const TONES: Record<Tone, string> = {
   neutral: 'text-muted',
   accent: 'text-link',
   success: 'text-success',
   warning: 'bg-warning px-1.5 text-[#141414]',
   caution: 'text-warning-ink',
-  // fundo cheio com a cor do tema (ex.: nível da conta no painel)
-  'solid-accent': 'bg-accent px-1.5 text-accent-ink',
-  'solid-hover': 'bg-hover px-1.5 text-hover-ink',
   danger: 'text-danger',
 }
+/** Status na ponta direita das tabelas, alinhado à esquerda (colchetes em coluna): [ativo] verde, [inativo]/[revogado] vermelho. */
+/** Com `onToggle`, vira botão: clicar desativa (ou reativa). `name` entra no rótulo para o leitor de tela. */
+export function Status({ active, off = 'inativo', name, onToggle }: { active: boolean; off?: string; name?: string; onToggle?: () => void }) {
+  const cls = cx("text-sm whitespace-nowrap before:content-['['] after:content-[']']", active ? 'text-success' : 'text-danger')
+  const text = active ? 'ativo' : off
+  if (!onToggle) return <span className={cls}>{text}</span>
+  const action = active ? 'desativar' : 'reativar'
+  return (
+    <button type="button" onClick={onToggle} title={`Clique para ${action}`} aria-label={`${text}: ${action}${name ? ` ${name}` : ''}`} className={cx(cls, 'cursor-pointer hover:bg-hover hover:text-hover-ink hover:underline')}>
+      {text}
+    </button>
+  )
+}
+
 export const Badge = ({ tone = 'neutral', children }: { tone?: Tone; children: ReactNode }) => (
   <span className={cx('inline-flex shrink-0 items-center text-xs font-bold whitespace-nowrap uppercase', TONES[tone])}>{children}</span>
 )
@@ -288,12 +364,16 @@ export function Skeleton({ rows = 3 }: { rows?: number }) {
 }
 
 /** Sem cartão tracejado: ícone, frase e ação soltos na página. */
+/** Lista vazia: caixa tracejada com ∅ (o ## é dos títulos; aqui não começa seção nenhuma). */
 export function Empty({ title, children, action }: { title: string; children?: ReactNode; action?: ReactNode }) {
   return (
-    <div className="flex flex-col items-start gap-2 py-10">
-      <p className="font-bold"><span className="text-link">##</span> {title}</p>
-      {children && <p className="max-w-prose text-sm text-muted">{children}</p>}
-      {action && <div className="mt-2">{action}</div>}
+    <div className="flex gap-3 border border-dashed border-line px-4 py-4">
+      <span aria-hidden="true" className="text-lg leading-6 text-muted">∅</span>
+      <div className="flex min-w-0 flex-col items-start gap-1">
+        <p className="leading-6">{title}</p>
+        {children && <p className="text-sm text-muted">{children}</p>}
+        {action && <div className="-ml-2.5 mt-1">{action}</div>}
+      </div>
     </div>
   )
 }
@@ -320,26 +400,28 @@ export function Alert({ tone = 'warning', children }: { tone?: 'warning' | 'dang
 }
 
 // ---------- Avisos (toasts) ----------
-type ToastTone = 'success' | 'danger' | 'warning'
+type ToastTone = 'success' | 'info' | 'warning' | 'danger'
 type Toast = { id: number; text: string; tone: ToastTone; detail?: string }
 const ToastCtx = createContext<(text: string, tone?: ToastTone, detail?: string) => void>(() => {})
 export const useToast = () => useContext(ToastCtx)
 
 // cor do tom em três intensidades: fundo tingido, contorno e texto
+// marca entre colchetes, como o resto do painel (sem ícones)
 const TOAST_TONE: Record<ToastTone, { mark: string; cls: string }> = {
-  success: { mark: '✓', cls: 'text-success [--t:var(--color-success)]' },
-  warning: { mark: '!', cls: 'text-warning-ink [--t:var(--color-warning)]' },
-  danger: { mark: '×', cls: 'text-danger [--t:var(--color-danger)]' },
+  success: { mark: '[sucesso]', cls: 'text-success [--t:var(--color-success)]' },
+  info: { mark: '[i]', cls: 'text-link [--t:var(--color-link)]' },
+  warning: { mark: '[!]', cls: 'text-warning-ink [--t:var(--color-warning)]' },
+  danger: { mark: '[erro]', cls: 'text-danger [--t:var(--color-danger)]' },
 }
 
-/** Toasts no canto superior direito: título em negrito e, se houver, uma linha de detalhe. Clique fecha. */
+/** Toasts no canto superior direito: [marca] título [x] numa linha; o detalhe, se houver, embaixo, rente à esquerda. Clique fecha. */
 export function ToastProvider({ children }: { children: ReactNode }) {
   const [toasts, setToasts] = useState<Toast[]>([])
   const close = useCallback((id: number) => setToasts((t) => t.filter((x) => x.id !== id)), [])
   const push = useCallback((text: string, tone: ToastTone = 'success', detail?: string) => {
     const id = Date.now() + Math.random()
     setToasts((t) => [...t, { id, text, tone, detail }])
-    setTimeout(() => close(id), tone === 'success' ? 4000 : 8000)
+    setTimeout(() => close(id), tone === 'success' || tone === 'info' ? 4000 : 8000)
   }, [close])
   return (
     <ToastCtx.Provider value={push}>
@@ -352,15 +434,16 @@ export function ToastProvider({ children }: { children: ReactNode }) {
             onClick={() => close(t.id)}
             aria-label={`${t.text}${t.detail ? `. ${t.detail}` : ''}. Fechar`}
             className={cx(
-              'pointer-events-auto flex animate-[toast-in_.18s_ease-out] items-start gap-3 border border-[color-mix(in_oklab,var(--t)_45%,transparent)] bg-[color-mix(in_oklab,var(--t)_14%,var(--color-bg))] px-3 py-2.5 text-left text-sm [overflow-wrap:anywhere]',
+              'pointer-events-auto flex animate-[toast-in_.18s_ease-out] flex-col gap-1 border border-[color-mix(in_oklab,var(--t)_45%,transparent)] bg-[color-mix(in_oklab,var(--t)_14%,var(--color-bg))] px-3 py-2.5 text-left text-sm [overflow-wrap:anywhere]',
               TOAST_TONE[t.tone].cls,
             )}
           >
-            <span aria-hidden="true" className="font-bold">{TOAST_TONE[t.tone].mark}</span>
-            <span className="min-w-0 flex-1">
-              <span className="block font-bold">{t.text}</span>
-              {t.detail && <span className="mt-0.5 block text-ink/80">{t.detail}</span>}
+            <span className="flex w-full items-start gap-2 font-bold">
+              {/* marca no mesmo fluxo do título: se ele quebrar, a linha seguinte volta à borda esquerda */}
+              <span className="min-w-0 flex-1"><span aria-hidden="true">{TOAST_TONE[t.tone].mark}</span> {t.text}</span>
+              <span aria-hidden="true" className="whitespace-nowrap">[x]</span>
             </span>
+            {t.detail && <span className="block text-ink/80">{t.detail}</span>}
           </button>
         ))}
       </div>
@@ -392,7 +475,7 @@ export function Dialog({ open, onClose, title, children, footer, sticky, wide }:
         <div className="flex max-h-[85dvh] flex-col">
           <header className="flex items-center justify-between gap-3 bg-accent px-3 py-2 text-accent-ink">
             <h2 id={titleId} className="text-sm font-bold lowercase">{title}</h2>
-            {!sticky && <button type="button" onClick={onClose} aria-label="Fechar" className="px-1.5 font-bold hover:bg-hover hover:text-hover-ink">[x]</button>}
+            {!sticky && <button type="button" onClick={onClose} aria-label="Fechar" className="bg-danger px-1.5 font-bold text-bg hover:underline">[x]</button>}
           </header>
           <div className="overflow-y-auto px-4 py-4">{children}</div>
           {footer && <footer className="flex flex-wrap justify-end gap-1 px-4 pb-4">{footer}</footer>}

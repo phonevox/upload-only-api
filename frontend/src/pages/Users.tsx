@@ -2,9 +2,10 @@ import { useMemo, useState, type FormEvent } from 'react'
 import { api, ApiError, errorText, type Role, type ServiceAccount, type User } from '../api'
 import { useAuth } from '../auth'
 import { useResource } from '../useResource'
-import { Badge, Button, Checkbox, Clip, cx, Tip, ConfirmDialog, Dialog, Empty, ErrorState, Field, Input, PageHeader, PullToRefresh, RefreshButton, RowMenu, Select, Skeleton, useToast, type RowAction, SearchInput } from '../ui/ui'
+import { Button, Checkbox, Clip, cx, Tip, ConfirmDialog, Dialog, Empty, ErrorState, Field, Input, PageHeader, PullToRefresh, RefreshButton, RowMenu, Select, Skeleton, useToast, type RowAction, SearchInput, usePaged, Status } from '../ui/ui'
 import { can, choicesFor, defaultPermissions, DEPENDS_ON, PERMISSION_GROUPS, PERMISSIONS, PRESETS, presetOf, withDependencies, type Permission } from '../permissions'
-import { IconFolder, IconMail, IconPlus, IconShield } from '../ui/icons'
+import { IconFolder, IconMail, IconPlus } from '../ui/icons'
+import { nextSort, type Sort } from '../sorting'
 import { levelOf, sortUsers, type Level, type SortDir, type UserSortKey } from '../userSort'
 import { TokenDialog } from './Centrais'
 import { hasSecret, NO_SECRET_MESSAGE } from '../secrets'
@@ -12,9 +13,18 @@ import { hasSecret, NO_SECRET_MESSAGE } from '../secrets'
 /** Nome de central a partir do usuário: a central só aceita minúsculas, números e - ("clinica_ad" vira "clinica-ad"). */
 const centralName = (username: string) => username.toLowerCase().replace(/[^a-z0-9-]+/g, '-').replace(/^-+|-+$/g, '')
 
+const INITIAL_SORT: Sort<UserSortKey> = { key: 'name', dir: 'asc' }
+
 const ROLE_LABEL: Record<Role, string> = { user: 'Usuário', admin: 'Admin', superadmin: 'Superadmin' }
 // usuário comum é o normal: sem fundo. Admin, superadmin e personalizado se destacam.
-const ROLE_TONE = { user: 'neutral', admin: 'solid-accent', superadmin: 'warning' } as const
+// nível como [tag], no padrão dos [links] e do [ativo]: só a cor muda. Comum apagado; superadmin destaca.
+const tag = "whitespace-nowrap before:content-['['] after:content-[']']"
+
+/** [nível] colorido (cores em index.css). */
+function Tier({ u }: { u: User }) {
+  const level = levelOf(u)
+  return <span className={cx(tag, level === 'user' ? 'text-muted' : `tier-${level}`)} title={u.custom ? 'Personalizado' : ROLE_LABEL[u.role]}>{level}</span>
+}
 
 export function UsersPage() {
   const { user: me } = useAuth()
@@ -24,7 +34,7 @@ export function UsersPage() {
   const [editing, setEditing] = useState<User | 'new' | null>(null)
   const [removing, setRemoving] = useState<User | null>(null)
   const [removePending, setRemovePending] = useState(false)
-  const [sort, setSort] = useState<{ key: UserSortKey; dir: SortDir }>({ key: 'name', dir: 'asc' })
+  const [sort, setSort] = useState<Sort<UserSortKey>>(INITIAL_SORT)
   const [level, setLevel] = useState<Level | ''>('')
   // provisório: converter conta de usuário (modelo antigo das centrais) em central
   const centrals = useResource<{ data: ServiceAccount[] }>(can(me, 'panel.view') ? '/v1/service-accounts' : null)
@@ -51,8 +61,9 @@ export function UsersPage() {
       .filter((u) => !needle || [u.username, u.email ?? '', u.root_path ?? ''].some((v) => v.toLowerCase().includes(needle))),
     sort.key, sort.dir,
   )
+  const paged = usePaged(list, JSON.stringify([needle, level, sort]), 'usuários')
   // mesma coluna inverte; coluna nova começa no sentido mais útil (nível: maior primeiro)
-  const sortBy = (key: UserSortKey) => setSort((s) => (s.key === key ? { key, dir: s.dir === 'asc' ? 'desc' : 'asc' } : { key, dir: key === 'level' ? 'desc' : 'asc' }))
+  const sortBy = (key: UserSortKey) => setSort((s) => nextSort(s, key, key === 'level' || key === 'status' ? 'desc' : 'asc', INITIAL_SORT))
 
   const actionsFor = (u: User): RowAction[] => [
     { label: 'Editar', onSelect: () => setEditing(u), disabled: !can(me, 'users.edit') || !canManage(u) },
@@ -147,9 +158,10 @@ export function UsersPage() {
         )
       ) : (
         <>
+          {paged.pager}
           <SortHeader sort={sort} onSort={sortBy} />
           <ul className="[&>li:nth-child(even)]:bg-surface-2 [&>li:nth-child(odd)]:bg-surface">
-            {list.map((u) => (
+            {paged.rows.map((u) => (
               <UserRow key={u.id} user={u} isMe={u.username === me?.username} isCentral={centralNames.has(centralName(u.username))} locked={!canManage(u)} actions={actionsFor(u)} />
             ))}
           </ul>
@@ -185,7 +197,7 @@ export function UsersPage() {
 }
 
 // colunas: as mesmas larguras no cabeçalho e nas linhas, para ficarem alinhados
-const COLS = 'sm:grid sm:grid-cols-[15rem_10rem_minmax(0,1fr)] sm:items-center sm:gap-4'
+const COLS = 'sm:grid sm:grid-cols-[15rem_8rem_minmax(0,1fr)_6rem] sm:items-center sm:gap-4'
 
 /** Cabeçalho que ordena: clicar na coluna ordena por ela; de novo, inverte. */
 function SortHeader({ sort, onSort }: { sort: { key: UserSortKey; dir: SortDir }; onSort: (k: UserSortKey) => void }) {
@@ -209,6 +221,7 @@ function SortHeader({ sort, onSort }: { sort: { key: UserSortKey; dir: SortDir }
         {col('name', 'nome')}
         {col('level', 'nível')}
         {col('path', 'pasta')}
+        {col('status', 'status')}
       </div>
     </div>
   )
@@ -216,6 +229,8 @@ function SortHeader({ sort, onSort }: { sort: { key: UserSortKey; dir: SortDir }
 
 // A linha não é clicável: as ações ficam só nos três pontinhos.
 function UserRow({ user: u, isMe, isCentral, locked, actions }: { user: User; isMe: boolean; isCentral: boolean; locked: boolean; actions: RowAction[] }) {
+  // clicar no status = mesma ação (e mesmas travas) do Desativar/Reativar do menu
+  const toggle = actions.find((x) => x.label === (u.disabledAt ? 'Reativar' : 'Desativar'))
   return (
     <li className="flex items-center gap-2 pr-2">
       <div
@@ -227,21 +242,17 @@ function UserRow({ user: u, isMe, isCentral, locked, actions }: { user: User; is
           <span className="w-2 shrink-0 font-bold text-link">
             {isMe && <Tip text="Esta é a sua conta, a que está logada agora." label="Sua conta">{'>'}</Tip>}
           </span>
-          <span className="min-w-0">
-            <span className="flex items-center gap-2">
-              <span className="truncate font-bold" title={u.username}>{u.username}</span>
-              {u.disabledAt && <Badge tone="danger">inativa</Badge>}
-              {isCentral && <Badge>central</Badge>}
-            </span>
-          </span>
+          <Clip text={u.username} className={cx('font-bold', u.disabledAt && 'line-through')} />
         </span>
-        <span className="flex items-center gap-1.5 text-sm"><IconShield className="size-3.5 text-muted" aria-label="Nível" /><Badge tone={u.custom ? 'solid-hover' : ROLE_TONE[u.role]}>{u.custom ? 'Personalizado' : ROLE_LABEL[u.role]}</Badge></span>
+        <span className="flex items-center gap-1.5 text-sm"><Tier u={u} />{isCentral && <span className={cx(tag, 'text-muted')}>central</span>}</span>
         {/* pasta e email na mesma linha: todas as linhas ficam com a mesma altura */}
         <span className="flex min-w-0 items-center gap-x-4 text-sm text-muted">
-          {u.root_path && <span className="flex min-w-0 items-center gap-1.5"><IconFolder className="size-3.5 shrink-0" aria-label="Pasta raiz" /><span className="truncate font-mono text-xs">{u.root_path}</span></span>}
-          {u.email && <span className="flex min-w-0 items-center gap-1.5"><IconMail className="size-3.5 shrink-0" aria-label="Email" /><span className="truncate">{u.email}</span></span>}
+          {u.root_path && <span className="flex min-w-0 items-center gap-1.5"><IconFolder className="size-3.5 shrink-0" aria-label="Pasta raiz" /><Clip copy text={u.root_path} className="font-mono text-xs" /></span>}
+          {u.email && <span className="flex min-w-0 items-center gap-1.5"><IconMail className="size-3.5 shrink-0" aria-label="Email" /><Clip copy text={u.email} /></span>}
           {u.description && <Clip text={u.description} className="min-w-0 text-xs" />}
         </span>
+        {/* no celular só aparece se inativa: não gasta uma linha por conta ativa */}
+        <span className={cx(!u.disabledAt && 'hidden sm:block')}><Status active={!u.disabledAt} name={u.username} onToggle={toggle && !toggle.disabled ? toggle.onSelect : undefined} /></span>
       </div>
       <RowMenu label={`Opções de ${u.username}`} actions={actions} />
     </li>

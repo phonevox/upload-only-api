@@ -23,6 +23,10 @@ describe('sortUsers', () => {
   it('por pasta: sem pasta vai para o fim', () => {
     expect(names(sortUsers(list, 'path', 'asc'))).toEqual(['caio', 'bia', 'ana', 'root'])
   })
+  it('por status: inativas primeiro no decrescente; nome desempata', () => {
+    const l = [...list, { username: 'dani', role: 'user', permissions: [], root_path: null, disabledAt: '2026-12-01T00:00:00Z' } as never]
+    expect(names(sortUsers(l, 'status', 'desc'))).toEqual(['dani', 'ana', 'bia', 'caio', 'root'])
+  })
   it('não muda a lista original', () => {
     const before = names(list)
     sortUsers(list, 'level', 'desc')

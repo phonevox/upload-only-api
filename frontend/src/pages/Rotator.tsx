@@ -6,7 +6,7 @@ import { formatDateTime, formatRelative, plural } from '../format'
 import { href } from '../router'
 import { useInterval, useResource } from '../useResource'
 import { describeCron } from '../cron'
-import { Alert, Badge, Button, Card, Checkbox, Dialog, Empty, ErrorState, PageHeader, PullToRefresh, RefreshButton, Skeleton, useToast, Parts } from '../ui/ui'
+import { Alert, Badge, Button, Card, Checkbox, Dialog, Empty, ErrorState, PageHeader, PullToRefresh, RefreshButton, Skeleton, useToast, Parts, cx } from '../ui/ui'
 import { IconPlay } from '../ui/icons'
 import { DryRunBadge, RunsTable, sourceLabel, StatusBadge } from './runs'
 
@@ -32,7 +32,7 @@ export function RotatorPage() {
     <PullToRefresh onRefresh={refresh}>
       <PageHeader
         title="Rotator de backups"
-        description="Limpa backups antigos das pastas de configuração no Google Drive."
+        description="apaga do drive os backups das centrais que passaram do período de retenção."
         actions={
           <>
             <RefreshButton onClick={() => void refresh()} pending={status.loading || runs.loading} />
@@ -104,7 +104,7 @@ function StatusPanel({ s }: { s: RotatorStatus }) {
               <td className="w-48 text-muted">workers online</td>
               <td>
                 <Parts>
-                  <b className={online ? 'text-success' : 'text-danger'}>{online}</b>
+                  <b className={cx("before:content-['['] after:content-[']']", online ? 'text-success' : 'text-danger')}>{online}</b>
                   {online > 0 && <span className="text-muted" title={s.workers.map((w) => w.id).join('\n')}>{s.workers.map((w) => w.id).join(', ')}</span>}
                 </Parts>
               </td>
@@ -180,7 +180,9 @@ function RunDialog({ open, onClose, status, onQueued }: { open: boolean; onClose
     setError(null)
     try {
       const res = await api<{ runId: string; workersOnline: number }>(`/v1/rotator/runs${dryRun ? '?dryRun=true' : ''}`, { method: 'POST' })
-      toast(res.workersOnline > 0 ? 'A execução entrou na fila e começa em instantes.' : 'A execução entrou na fila, mas nenhum worker está online para rodar.')
+      // com worker: só informa; sem worker: aviso, porque ela fica parada na fila
+      if (res.workersOnline > 0) toast('A execução entrou na fila.', 'info', 'Começa em instantes.')
+      else toast('A execução entrou na fila.', 'warning', 'Nenhum worker está online para rodar; ela espera até um subir.')
       onQueued()
     } catch (err) {
       setError(err instanceof ApiError && err.status === 409 ? 'Já tem uma execução na fila ou rodando; espere ela terminar para pedir outra.' : errorText(err))

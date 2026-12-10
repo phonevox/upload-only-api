@@ -74,3 +74,9 @@ dialog::backdrop { background: rgb(0 0 0 / 0.55); }
 }
 .leonardo-glitch body { animation: leonardo-glitch .55s steps(2, jump-none) 1; }
 @media (prefers-reduced-motion: reduce) { .leonardo-glitch body { animation: none; } }
+
+/* Cores dos níveis de conta. Fixas por nível (não seguem o preset), com par claro/escuro para manter contraste.
+   superadmin: vermelho vivo em negrito; admin: âmbar. */
+.tier-superadmin { color: light-dark(#b4231a, #ff6b5e); font-weight: 700; }
+.tier-admin { color: light-dark(#8a5a00, #e0a34a); }
+.tier-custom { color: light-dark(#0e7490, #5ed3e6); }

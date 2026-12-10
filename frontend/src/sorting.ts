@@ -15,6 +15,12 @@ export function sortRows<T>(rows: T[], get: (r: T) => Value, dir: SortDir, tie?:
   return [...rows].sort((a, b) => sign * cmp(get(a), get(b)) || (tie ? cmp(tie(a), tie(b)) : 0))
 }
 
-/** Clicar na mesma coluna inverte; numa coluna nova, começa no sentido mais útil dela. */
-export const nextSort = <K extends string>(cur: Sort<K>, key: K, firstDir: SortDir): Sort<K> =>
-  cur.key === key ? { key, dir: cur.dir === 'asc' ? 'desc' : 'asc' } : { key, dir: firstDir }
+/**
+ * Coluna nova começa no sentido mais útil dela; o 2º clique inverte; o 3º volta à ordem padrão da tabela.
+ * Na coluna da ordem padrão os dois primeiros estados já cobrem tudo: alterna.
+ */
+export function nextSort<K extends string>(cur: Sort<K>, key: K, firstDir: SortDir, initial: Sort<K>): Sort<K> {
+  if (cur.key !== key) return { key, dir: firstDir }
+  if (cur.dir === firstDir) return { key, dir: firstDir === 'asc' ? 'desc' : 'asc' }
+  return key === initial.key ? { key, dir: firstDir } : initial
+}
