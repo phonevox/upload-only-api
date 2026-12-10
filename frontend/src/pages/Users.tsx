@@ -118,7 +118,7 @@ export function UsersPage() {
     <PullToRefresh onRefresh={() => users.reload()}>
       <PageHeader
         title="Usuários"
-        description="Contas da API de upload e do painel."
+        description="contas de usuários ou administradores."
         actions={
           <>
             <RefreshButton onClick={() => void users.reload()} pending={users.loading} />
