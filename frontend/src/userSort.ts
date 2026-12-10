@@ -18,3 +18,7 @@ export function sortUsers<T extends Sortable>(list: T[], key: UserSortKey, dir: 
     return sign * (a.root_path ?? '').localeCompare(b.root_path ?? '') || byName(a, b)
   })
 }
+
+export type Level = 'user' | 'admin' | 'superadmin' | 'custom'
+/** O nível que a lista mostra no selo: personalizado vence o papel. */
+export const levelOf = (u: Pick<User, 'role' | 'custom'>): Level => (u.custom ? 'custom' : u.role)

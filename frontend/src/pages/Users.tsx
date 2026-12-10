@@ -5,7 +5,7 @@ import { useResource } from '../useResource'
 import { Badge, Button, Checkbox, cx, Tip, ConfirmDialog, Dialog, Empty, ErrorState, Field, Input, PageHeader, PullToRefresh, RefreshButton, RowMenu, Select, Skeleton, useToast, type RowAction, SearchInput } from '../ui/ui'
 import { can, choicesFor, defaultPermissions, DEPENDS_ON, PERMISSION_GROUPS, PERMISSIONS, PRESETS, presetOf, withDependencies, type Permission } from '../permissions'
 import { IconFolder, IconMail, IconPlus, IconShield } from '../ui/icons'
-import { sortUsers, type SortDir, type UserSortKey } from '../userSort'
+import { levelOf, sortUsers, type Level, type SortDir, type UserSortKey } from '../userSort'
 import { TokenDialog } from './Centrais'
 
 /** Nome de central a partir do usuário: a central só aceita minúsculas, números e - ("clinica_ad" vira "clinica-ad"). */
@@ -24,6 +24,7 @@ export function UsersPage() {
   const [removing, setRemoving] = useState<User | null>(null)
   const [removePending, setRemovePending] = useState(false)
   const [sort, setSort] = useState<{ key: UserSortKey; dir: SortDir }>({ key: 'name', dir: 'asc' })
+  const [level, setLevel] = useState<Level | ''>('')
   // provisório: converter conta de usuário (modelo antigo das centrais) em central
   const centrals = useResource<{ data: ServiceAccount[] }>(can(me, 'panel.view') ? '/v1/service-accounts' : null)
   const centralNames = useMemo(() => new Set((centrals.data?.data ?? []).map((c) => c.name)), [centrals.data])
@@ -42,7 +43,9 @@ export function UsersPage() {
 
   const needle = q.trim().toLowerCase()
   const list = sortUsers(
-    (users.data?.data ?? []).filter((u) => !needle || [u.username, u.email ?? '', u.root_path ?? ''].some((v) => v.toLowerCase().includes(needle))),
+    (users.data?.data ?? [])
+      .filter((u) => !level || levelOf(u) === level)
+      .filter((u) => !needle || [u.username, u.email ?? '', u.root_path ?? ''].some((v) => v.toLowerCase().includes(needle))),
     sort.key, sort.dir,
   )
   // mesma coluna inverte; coluna nova começa no sentido mais útil (nível: maior primeiro)
@@ -101,12 +104,23 @@ export function UsersPage() {
             {can(me, 'users.create') && <Button variant="primary" onClick={() => setEditing('new')}><IconPlus /> Novo usuário</Button>}
           </>
         }
-        below={users.data && users.data.data.length > 0 && <SearchInput aria-label="Buscar usuário" placeholder="Buscar por nome, email ou pasta…" value={q} onValue={setQ} className="sm:max-w-sm" />}
+        below={users.data && users.data.data.length > 0 && (
+          <div className="flex flex-col gap-2 sm:flex-row">
+            <SearchInput aria-label="Buscar usuário" placeholder="Buscar por nome, email ou pasta…" value={q} onValue={setQ} className="sm:max-w-sm" />
+            <Select aria-label="Filtrar por nível" value={level} onChange={(e) => setLevel(e.target.value as Level | '')} className="sm:max-w-48">
+              <option value="">Todos os níveis</option>
+              <option value="user">{ROLE_LABEL.user}</option>
+              <option value="admin">{ROLE_LABEL.admin}</option>
+              <option value="superadmin">{ROLE_LABEL.superadmin}</option>
+              <option value="custom">Personalizado</option>
+            </Select>
+          </div>
+        )}
       />
 
       {users.loading ? <Skeleton rows={4} /> : users.error ? <ErrorState error={users.error} onRetry={() => void users.reload()} /> : list.length === 0 ? (
-        needle ? (
-          <Empty title={`Nenhum usuário com “${q.trim()}”`} action={<Button onClick={() => setQ('')}>Limpar busca</Button>} />
+        needle || level ? (
+          <Empty title="Nenhum usuário com esse filtro" action={<Button onClick={() => { setQ(''); setLevel('') }}>Limpar filtros</Button>} />
         ) : (
           <Empty title="Nenhum usuário" action={can(me, 'users.create') && <Button variant="primary" onClick={() => setEditing('new')}>Criar usuário</Button>} />
         )
