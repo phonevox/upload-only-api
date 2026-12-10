@@ -369,7 +369,10 @@ export function RowMenu({ label, actions }: { label: string; actions: RowAction[
   const place = (e: React.ToggleEvent<HTMLDivElement>) => {
     if (e.newState !== 'open' || !btn.current || !menu.current) return
     const r = btn.current.getBoundingClientRect()
-    menu.current.style.top = `${r.bottom + 4}px`
+    const h = menu.current.offsetHeight
+    // embaixo do botão; se não couber (linha perto do fim da tela), em cima dele
+    const below = r.bottom + 4 + h <= window.innerHeight - 8
+    menu.current.style.top = `${below ? r.bottom + 4 : Math.max(8, r.top - 4 - h)}px`
     menu.current.style.left = `${Math.max(8, r.right - menu.current.offsetWidth)}px`
     menu.current.querySelector<HTMLButtonElement>('button:not(:disabled)')?.focus()
   }
