@@ -67,6 +67,17 @@ describe("GET /v1/alerts", () => {
     expect(body.multiIp).toEqual([{ name: "dupla", displayName: "Dupla SA", ips: ["189.1.1.1", "200.2.2.2"] }]);
     expect(body).toMatchObject({ staleHours: 48, ipWindowDays: 7 });
   });
+  it("cada tipo de alerta pode ser desligado", async () => {
+    await call("PATCH", "/config", admin, { staleEnabled: false });
+    let body = (await call("GET", "", viewer)).json();
+    expect(body.stale).toEqual([]);
+    expect(body.multiIp).toHaveLength(1);
+    await call("PATCH", "/config", admin, { staleEnabled: true, multiIpEnabled: false });
+    body = (await call("GET", "", viewer)).json();
+    expect(body.stale).toHaveLength(1);
+    expect(body.multiIp).toEqual([]);
+    expect((await call("GET", "/config", viewer)).json()).toMatchObject({ staleEnabled: true, multiIpEnabled: false });
+  });
   it("os limites seguem a configuração", async () => {
     await call("PATCH", "/config", admin, { staleHours: 72 });
     expect((await call("GET", "", viewer)).json().stale).toEqual([]);

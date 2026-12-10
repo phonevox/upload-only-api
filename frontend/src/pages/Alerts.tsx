@@ -1,19 +1,19 @@
-import { useEffect, useState, type FormEvent } from 'react'
+import { useEffect, useId, useState, type FormEvent } from 'react'
 import { api, ApiError, errorText, type AlertConfig } from '../api'
 import { useAuth } from '../auth'
 import { can } from '../permissions'
 import { useResource } from '../useResource'
-import { Alert, Button, Card, Checkbox, ErrorState, Field, Input, PageHeader, Skeleton, UnsavedBar, useToast } from '../ui/ui'
+import { Alert, Button, Card, Checkbox, ErrorState, Field, Help, Input, PageHeader, Skeleton, UnsavedBar, useToast } from '../ui/ui'
 
-type Draft = { discordEnabled: boolean; webhookUrl: string; staleHours: string; ipWindowDays: string; sendTime: string }
-const toDraft = (c: AlertConfig): Draft => ({ discordEnabled: c.discordEnabled, webhookUrl: '', staleHours: String(c.staleHours), ipWindowDays: String(c.ipWindowDays), sendTime: c.sendTime })
+type Draft = { staleEnabled: boolean; multiIpEnabled: boolean; discordEnabled: boolean; webhookUrl: string; staleHours: string; ipWindowDays: string; sendTime: string }
+const toDraft = (c: AlertConfig): Draft => ({ staleEnabled: c.staleEnabled, multiIpEnabled: c.multiIpEnabled, discordEnabled: c.discordEnabled, webhookUrl: '', staleHours: String(c.staleHours), ipWindowDays: String(c.ipWindowDays), sendTime: c.sendTime })
 
 /** Alertas das centrais: os limites valem para o painel; o Discord recebe um resumo por dia, se ligado. */
 export function AlertsPage() {
   const config = useResource<AlertConfig>('/v1/alerts/config')
   return (
     <div className="flex flex-col gap-6">
-      <PageHeader title="alertas" description="Os alertas aparecem aqui no painel, no index e na lista de centrais. Se você configurar o webhook do Discord, eles também podem chegar lá." />
+      <PageHeader title="alertas" description="Aparecem no painel. Com um webhook, também no Discord." />
       {config.error ? <ErrorState error={config.error} onRetry={() => void config.reload()} /> : !config.data ? <Skeleton /> : (
         <AlertsForm saved={config.data} onSaved={(c) => config.setData(c)} />
       )}
@@ -32,7 +32,7 @@ function AlertsForm({ saved, onSaved }: { saved: AlertConfig; onSaved: (c: Alert
   const set = <K extends keyof Draft>(k: K, v: Draft[K]) => setD((x) => ({ ...x, [k]: v }))
   const hasWebhook = saved.webhookSet || d.webhookUrl.trim() !== ''
 
-  const dirty = d.discordEnabled !== saved.discordEnabled || d.webhookUrl.trim() !== '' || d.staleHours !== String(saved.staleHours)
+  const dirty = d.staleEnabled !== saved.staleEnabled || d.multiIpEnabled !== saved.multiIpEnabled || d.discordEnabled !== saved.discordEnabled || d.webhookUrl.trim() !== '' || d.staleHours !== String(saved.staleHours)
     || d.ipWindowDays !== String(saved.ipWindowDays) || d.sendTime !== saved.sendTime
 
   async function save(patch: Record<string, unknown>, done: string) {
@@ -58,7 +58,7 @@ function AlertsForm({ saved, onSaved }: { saved: AlertConfig; onSaved: (c: Alert
     if (d.discordEnabled && !saved.webhookSet && !d.webhookUrl.trim()) errs.webhookUrl = 'Para mandar no Discord, informe o webhook.'
     setErrors(errs)
     if (Object.keys(errs).length) return
-    const patch: Record<string, unknown> = { discordEnabled: d.discordEnabled && hasWebhook, staleHours: hours, ipWindowDays: days, sendTime: d.sendTime }
+    const patch: Record<string, unknown> = { staleEnabled: d.staleEnabled, multiIpEnabled: d.multiIpEnabled, discordEnabled: d.discordEnabled && hasWebhook, staleHours: hours, ipWindowDays: days, sendTime: d.sendTime }
     if (d.webhookUrl.trim()) patch.webhookUrl = d.webhookUrl.trim()
     void save(patch, 'Configurações salvas.')
   }
@@ -81,14 +81,18 @@ function AlertsForm({ saved, onSaved }: { saved: AlertConfig; onSaved: (c: Alert
       {!canConfigure && <Alert tone="accent">Você pode ver os alertas, mas não tem permissão para mudar.</Alert>}
       <fieldset disabled={!canConfigure} className="contents">
         <Card title="Quando alertar">
-          {/* dois campos curtos, lado a lado e juntos (sem esticar pela linha) */}
-          <div className="flex flex-wrap gap-x-10 gap-y-4">
-            <Field label="Sem backup há mais de (horas)" error={errors.staleHours} help="Central ativa que não manda backup há mais que isso. Central que nunca mandou conta a partir da criação.">
-              {(f) => <Input id={f.id} aria-describedby={f.describedBy} aria-invalid={f.invalid} type="number" inputMode="numeric" min={1} max={720} value={d.staleHours} onChange={(e) => set('staleHours', e.target.value)} className="sm:max-w-32" />}
-            </Field>
-            <Field label="IPs diferentes nos últimos (dias)" error={errors.ipWindowDays} help="Central que mandou de dois ou mais IPs nesse período. Pode ser o mesmo token em duas centrais, ou só uma troca de IP do provedor.">
-              {(f) => <Input id={f.id} aria-describedby={f.describedBy} aria-invalid={f.invalid} type="number" inputMode="numeric" min={1} max={90} value={d.ipWindowDays} onChange={(e) => set('ipWindowDays', e.target.value)} className="sm:max-w-32" />}
-            </Field>
+          {/* cada alerta numa frase: liga/desliga, e o número dentro dela; desligado, o número trava */}
+          <div className="flex flex-col gap-3">
+            <AlertRule
+              enabled={d.staleEnabled} onToggle={(v) => set('staleEnabled', v)}
+              before="Sem backup há mais de" after="horas" value={d.staleHours} onValue={(v) => set('staleHours', v)} min={1} max={720}
+              error={errors.staleHours} help="Central ativa que não manda backup há mais que isso. Central que nunca mandou conta a partir da criação."
+            />
+            <AlertRule
+              enabled={d.multiIpEnabled} onToggle={(v) => set('multiIpEnabled', v)}
+              before="Mais de um IP nos últimos" after="dias" value={d.ipWindowDays} onValue={(v) => set('ipWindowDays', v)} min={1} max={90}
+              error={errors.ipWindowDays} help="Central que mandou de dois ou mais IPs nesse período. Pode ser o mesmo token em duas centrais, ou só uma troca de IP do provedor."
+            />
           </div>
         </Card>
 
@@ -130,5 +134,24 @@ function AlertsForm({ saved, onSaved }: { saved: AlertConfig; onSaved: (c: Alert
         <UnsavedBar dirty={dirty} pending={pending} form="alerts-form" onDiscard={() => { setD(toDraft(saved)); setErrors({}) }} />
       </fieldset>
     </form>
+  )
+}
+
+/** Um alerta como frase: [x] Sem backup há mais de [48] horas [?] */
+function AlertRule({ enabled, onToggle, before, after, value, onValue, min, max, error, help }: {
+  enabled: boolean; onToggle: (v: boolean) => void; before: string; after: string
+  value: string; onValue: (v: string) => void; min: number; max: number; error?: string; help: string
+}) {
+  const id = useId()
+  return (
+    <div>
+      <div className="flex flex-wrap items-center gap-2 text-sm">
+        <Checkbox checked={enabled} onChange={(e) => onToggle(e.target.checked)} label={before} aria-describedby={error ? `${id}-err` : undefined} />
+        <Input aria-label={`${before} (${after})`} aria-invalid={!!error} type="number" inputMode="numeric" min={min} max={max} value={value} onChange={(e) => onValue(e.target.value)} disabled={!enabled} className="w-20 disabled:opacity-50" />
+        <span className={enabled ? undefined : 'opacity-50'}>{after}</span>
+        <Help text={help} />
+      </div>
+      {error && <p id={`${id}-err`} className="mt-1 text-sm text-danger">{error}</p>}
+    </div>
   )
 }

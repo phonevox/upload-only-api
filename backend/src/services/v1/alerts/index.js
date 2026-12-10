@@ -4,7 +4,7 @@ import { alertsEmbed, buildAlerts, localClock } from './rules.js';
 // Alertas das centrais: sem backup há muito tempo, ou enviando de mais de um IP.
 // Aparecem no painel sempre; no Discord, num resumo diário, se ligado (configuração no painel).
 
-const DEFAULTS = { discordEnabled: false, webhookUrl: null, staleHours: 48, ipWindowDays: 7, sendTime: '08:00', lastSentDay: null };
+const DEFAULTS = { discordEnabled: false, webhookUrl: null, staleEnabled: true, multiIpEnabled: true, staleHours: 48, ipWindowDays: 7, sendTime: '08:00', lastSentDay: null };
 
 export async function getAlertConfig() {
   const row = await prisma.alertConfig.findUnique({ where: { id: 1 } });
@@ -22,13 +22,15 @@ export const publicConfig = ({ webhookUrl, id, ...c }) => ({ ...c, webhookSet: !
 
 /** Alertas de agora, com os limites da configuração. */
 export async function computeAlerts(now = new Date(), cfg) {
-  const { staleHours, ipWindowDays } = cfg ?? (await getAlertConfig());
+  const { staleHours, ipWindowDays, staleEnabled = true, multiIpEnabled = true } = cfg ?? (await getAlertConfig());
   const since = new Date(now.getTime() - ipWindowDays * 24 * 3600_000);
   const [accounts, uploads] = await Promise.all([
     prisma.serviceAccount.findMany({ select: { name: true, displayName: true, createdAt: true, lastUsedAt: true, revokedAt: true }, orderBy: { name: 'asc' } }),
     prisma.auditEvent.findMany({ where: { action: 'upload', ok: true, actorType: 'service', at: { gte: since } }, select: { actor: true, ip: true, at: true } }),
   ]);
-  return { ...buildAlerts({ accounts, uploads, now, staleHours, ipWindowDays }), staleHours, ipWindowDays };
+  const { stale, multiIp } = buildAlerts({ accounts, uploads, now, staleHours, ipWindowDays });
+  // tipo desligado na configuração: não alerta (nem no painel, nem no Discord)
+  return { stale: staleEnabled ? stale : [], multiIp: multiIpEnabled ? multiIp : [], staleHours, ipWindowDays };
 }
 
 async function postEmbed(webhookUrl, embed) {

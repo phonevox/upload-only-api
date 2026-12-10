@@ -6,6 +6,8 @@ const webhook = z.string().trim().regex(/^https:\/\/(discord\.com|discordapp\.co
 export const updateAlertConfigSchema = z.object({
   discordEnabled: z.boolean(),
   webhookUrl: webhook.nullable(), // null apaga
+  staleEnabled: z.boolean(),
+  multiIpEnabled: z.boolean(),
   staleHours: z.number().int().min(1).max(720),
   ipWindowDays: z.number().int().min(1).max(90),
   sendTime: z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/, 'Use o formato HH:MM'),

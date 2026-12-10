@@ -109,6 +109,8 @@ export interface CentralAlerts {
 
 /** Configuração dos alertas; o webhook nunca vem, só se ele existe. */
 export interface AlertConfig {
+  staleEnabled: boolean
+  multiIpEnabled: boolean
   discordEnabled: boolean
   webhookSet: boolean
   staleHours: number

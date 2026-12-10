@@ -116,6 +116,8 @@ model AlertConfig {
   id             Int     @id @default(1)
   discordEnabled Boolean @default(false)
   webhookUrl     String?
+  staleEnabled   Boolean @default(true)
+  multiIpEnabled Boolean @default(true)
   staleHours     Int     @default(48)
   ipWindowDays   Int     @default(7)
   sendTime       String  @default("08:00")
