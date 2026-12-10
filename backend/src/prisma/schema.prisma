@@ -110,6 +110,18 @@ model RotatorConfig {
   concurrency             Int     @default(5)
 }
 
+// Alertas das centrais (sem backup / mais de um IP). Linha única (id 1), editada no painel.
+// lastSentDay: dia local (AAAA-MM-DD) do último resumo no Discord; os workers disputam o dia por ele.
+model AlertConfig {
+  id             Int     @id @default(1)
+  discordEnabled Boolean @default(false)
+  webhookUrl     String?
+  staleHours     Int     @default(48)
+  ipWindowDays   Int     @default(7)
+  sendTime       String  @default("08:00")
+  lastSentDay    String?
+}
+
 // Fila + histórico de execuções do rotator. A API enfileira (queued); um worker reivindica e executa.
 // ponytail: sem limpeza automática (~1 execução/dia); apague registros antigos se o banco crescer demais.
 model RotatorRun {

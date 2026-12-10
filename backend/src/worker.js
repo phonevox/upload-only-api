@@ -8,6 +8,7 @@ import { runRotation } from './services/v1/rotator/run.js'
 import { hasTargets } from './services/v1/rotator/targets.js'
 import { audit, purgeAudit } from './services/v1/audit/index.js'
 import { runAuditEvent } from './services/v1/audit/run.js'
+import { dailyAlertTick } from './services/v1/alerts/index.js'
 
 const HOUR = 60 * 60 * 1000
 
@@ -71,5 +72,14 @@ export function startWorker() {
     void purge()
     const purgeTimer = setInterval(purge, HOUR)
     purgeTimer.unref?.()
+
+    // resumo diário dos alertas das centrais no Discord (se ligado no painel); só um worker manda por dia
+    const alertTimer = setInterval(() => {
+        dailyAlertTick(new Date(), timezone).then(
+            (sent) => sent && log.info({}, 'resumo de alertas enviado ao Discord'),
+            (err) => log.error({ err: err?.message || String(err) }, 'falha no resumo de alertas'),
+        )
+    }, 60_000)
+    alertTimer.unref?.()
     return worker
 }
