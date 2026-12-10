@@ -13,7 +13,7 @@ export function AlertsPage() {
   const config = useResource<AlertConfig>('/v1/alerts/config')
   return (
     <div className="flex flex-col gap-6">
-      <PageHeader title="alertas" description="Avisam quando uma central fica sem mandar backup ou manda de mais de um IP." />
+      <PageHeader title="alertas" description="Os alertas aparecem aqui no painel, no index e na lista de centrais. Se você configurar o webhook do Discord, eles também podem chegar lá." />
       {config.error ? <ErrorState error={config.error} onRetry={() => void config.reload()} /> : !config.data ? <Skeleton /> : (
         <AlertsForm saved={config.data} onSaved={(c) => config.setData(c)} />
       )}
@@ -80,10 +80,9 @@ function AlertsForm({ saved, onSaved }: { saved: AlertConfig; onSaved: (c: Alert
     <form id="alerts-form" onSubmit={submit} noValidate className="flex flex-col gap-12">
       {!canConfigure && <Alert tone="accent">Você pode ver os alertas, mas não tem permissão para mudar.</Alert>}
       <fieldset disabled={!canConfigure} className="contents">
-        {/* bento: o que é alerta e como ele sai ficam lado a lado; o discord é só a integração, embaixo */}
-        <div className="grid gap-12 lg:grid-cols-2 lg:gap-x-16">
         <Card title="Quando alertar">
-          <div className="flex flex-col gap-4">
+          {/* dois campos curtos, lado a lado e juntos (sem esticar pela linha) */}
+          <div className="flex flex-wrap gap-x-10 gap-y-4">
             <Field label="Sem backup há mais de (horas)" error={errors.staleHours} help="Central ativa que não manda backup há mais que isso. Central que nunca mandou conta a partir da criação.">
               {(f) => <Input id={f.id} aria-describedby={f.describedBy} aria-invalid={f.invalid} type="number" inputMode="numeric" min={1} max={720} value={d.staleHours} onChange={(e) => set('staleHours', e.target.value)} className="sm:max-w-32" />}
             </Field>
@@ -93,26 +92,7 @@ function AlertsForm({ saved, onSaved }: { saved: AlertConfig; onSaved: (c: Alert
           </div>
         </Card>
 
-        <Card title="Envio">
-          <div className="flex flex-col gap-4">
-            {/* sem webhook (salvo ou digitado agora) não há para onde mandar: a opção fica travada */}
-            <Checkbox
-              checked={d.discordEnabled && hasWebhook}
-              disabled={!hasWebhook}
-              onChange={(e) => set('discordEnabled', e.target.checked)}
-              label="Enviar alertas no Discord"
-              tip={hasWebhook ? undefined : 'Configure o webhook do Discord abaixo primeiro.'}
-              help="Um resumo por dia, no horário abaixo, só quando há algum alerta."
-            />
-            <fieldset disabled={!d.discordEnabled || !hasWebhook} className="min-w-0 disabled:opacity-50">
-              <Field label="Horário do resumo" error={errors.sendTime}>
-                {(f) => <Input id={f.id} aria-describedby={f.describedBy} aria-invalid={f.invalid} type="time" value={d.sendTime} onChange={(e) => set('sendTime', e.target.value)} className="sm:max-w-32" />}
-              </Field>
-            </fieldset>
-          </div>
-        </Card>
-        </div>
-
+        {/* opcional: tudo o que é Discord fica aqui, do webhook ao resumo diário */}
         <Card title="Discord">
           <div className="flex flex-col gap-4">
             <Field label="Webhook" error={errors.webhookUrl} help="Em Configurações do canal → Integrações → Webhooks, no Discord. O endereço fica só no servidor: o painel nunca mostra de volta.">
@@ -123,6 +103,20 @@ function AlertsForm({ saved, onSaved }: { saved: AlertConfig; onSaved: (c: Alert
                 </div>
               )}
             </Field>
+            {/* sem webhook (salvo ou digitado agora) não há para onde mandar: a opção fica travada */}
+            <Checkbox
+              checked={d.discordEnabled && hasWebhook}
+              disabled={!hasWebhook}
+              onChange={(e) => set('discordEnabled', e.target.checked)}
+              label="Enviar resumos diários"
+              tip={hasWebhook ? undefined : 'Configure o webhook acima primeiro.'}
+              help="Um resumo por dia, no horário abaixo, só quando há algum alerta."
+            />
+            <fieldset disabled={!d.discordEnabled || !hasWebhook} className="min-w-0 disabled:opacity-50">
+              <Field label="Horário do resumo" error={errors.sendTime}>
+                {(f) => <Input id={f.id} aria-describedby={f.describedBy} aria-invalid={f.invalid} type="time" value={d.sendTime} onChange={(e) => set('sendTime', e.target.value)} className="sm:max-w-32" />}
+              </Field>
+            </fieldset>
             <div>
               <div className="flex flex-wrap gap-2">
                 <Button onClick={() => void test('ping')} pending={testing} disabled={!saved.webhookSet || dirty}>Enviar teste</Button>
