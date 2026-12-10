@@ -92,7 +92,8 @@ function AlertsForm({ saved, onSaved }: { saved: AlertConfig; onSaved: (c: Alert
         <Card title="Discord">
           <div className="flex flex-col gap-4">
             <Checkbox checked={d.discordEnabled} onChange={(e) => set('discordEnabled', e.target.checked)} label="Mandar um resumo por dia no Discord" help="Sai uma vez por dia, no horário abaixo, só quando há algum alerta." />
-            <fieldset disabled={!d.discordEnabled} className="flex min-w-0 flex-col gap-4 disabled:opacity-50">
+            {/* webhook e horário na mesma linha: o webhook ocupa o que sobra, o horário só o que precisa */}
+            <fieldset disabled={!d.discordEnabled} className="grid min-w-0 gap-4 disabled:opacity-50 sm:grid-cols-[minmax(0,1fr)_auto]">
               <Field label="Webhook" error={errors.webhookUrl} help="Em Configurações do canal → Integrações → Webhooks, no Discord. O endereço fica só no servidor: o painel nunca mostra de volta.">
                 {(f) => (
                   <div className="flex flex-col gap-2 sm:flex-row">
@@ -102,7 +103,7 @@ function AlertsForm({ saved, onSaved }: { saved: AlertConfig; onSaved: (c: Alert
                 )}
               </Field>
               <Field label="Horário do resumo" error={errors.sendTime}>
-                {(f) => <Input id={f.id} aria-describedby={f.describedBy} aria-invalid={f.invalid} type="time" value={d.sendTime} onChange={(e) => set('sendTime', e.target.value)} className="sm:max-w-32" />}
+                {(f) => <Input id={f.id} aria-describedby={f.describedBy} aria-invalid={f.invalid} type="time" value={d.sendTime} onChange={(e) => set('sendTime', e.target.value)} className="sm:w-32" />}
               </Field>
             </fieldset>
             <div>
