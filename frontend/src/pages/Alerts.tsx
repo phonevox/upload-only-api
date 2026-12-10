@@ -103,7 +103,7 @@ function AlertsForm({ saved, onSaved }: { saved: AlertConfig; onSaved: (c: Alert
                 )}
               </Field>
               <Field label="Horário do resumo" error={errors.sendTime}>
-                {(f) => <Input id={f.id} aria-describedby={f.describedBy} aria-invalid={f.invalid} type="time" value={d.sendTime} onChange={(e) => set('sendTime', e.target.value)} className="sm:w-32" />}
+                {(f) => <Input id={f.id} aria-describedby={f.describedBy} aria-invalid={f.invalid} type="time" value={d.sendTime} onChange={(e) => set('sendTime', e.target.value)} className="w-full" />}
               </Field>
             </fieldset>
             <div>
