@@ -209,6 +209,36 @@ export function Parts({ children }: { children: ReactNode }) {
   )
 }
 
+/**
+ * Alterações não salvas: barra fixa no rodapé da TELA (não da seção), em amarelo, enquanto houver
+ * alteração. Não some ao rolar para outra parte da página. Fechar/recarregar a aba pede confirmação.
+ * form: id do <form> (o salvar vira submit dele); sem form, usa onSave.
+ */
+export function UnsavedBar({ dirty, pending, onDiscard, onSave, form }: { dirty: boolean; pending?: boolean; onDiscard: () => void; onSave?: () => void; form?: string }) {
+  useEffect(() => {
+    if (!dirty) return
+    const warn = (e: BeforeUnloadEvent) => e.preventDefault()
+    window.addEventListener('beforeunload', warn)
+    return () => window.removeEventListener('beforeunload', warn)
+  }, [dirty])
+  if (!dirty) return null
+  return (
+    <>
+      {/* espaço para a barra não cobrir o fim da página */}
+      <div aria-hidden="true" className="h-20" />
+      <div role="region" aria-label="Alterações não salvas" className="fixed inset-x-0 bottom-0 z-40 animate-[toast-in_.18s_ease-out] border-t-2 border-warning bg-[color-mix(in_oklab,var(--color-warning)_16%,var(--color-bg))] pb-[env(safe-area-inset-bottom)]">
+        <div className="mx-auto flex max-w-[1100px] flex-wrap items-center justify-between gap-3 px-4 py-3">
+          <p className="flex items-center gap-2 text-sm font-bold text-warning-ink"><span aria-hidden="true">!</span> Você tem alterações não salvas.</p>
+          <div className="flex gap-2">
+            <Button onClick={onDiscard} disabled={pending}>Descartar</Button>
+            <Button variant="primary" type={form ? 'submit' : 'button'} form={form} onClick={form ? undefined : onSave} pending={pending}>Salvar</Button>
+          </div>
+        </div>
+      </div>
+    </>
+  )
+}
+
 // ---------- Selo ----------
 // warning tem fundo (destaque, ex.: simulação); caution é só o texto amarelo (um status, ex.: interrompida)
 type Tone = 'neutral' | 'accent' | 'success' | 'warning' | 'caution' | 'danger' | 'solid-accent' | 'solid-hover'

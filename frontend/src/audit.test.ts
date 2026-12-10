@@ -46,13 +46,10 @@ describe('formatValue', () => {
 import { actionTone } from './audit'
 
 describe('actionTone', () => {
-  it('criar verde, editar azul, apagar vermelho', () => {
-    expect(actionTone('user.create')).toBe('success')
-    expect(actionTone('service.restore')).toBe('success')
-    expect(actionTone('service.update')).toBe('info')
-    expect(actionTone('upload')).toBe('info')
-    expect(actionTone('user.delete')).toBe('danger')
-    expect(actionTone('service.revoke')).toBe('danger')
-    expect(actionTone('auth.session_expired')).toBe('neutral')
+  it('só o que apaga ou tira acesso tem cor; o resto é texto simples', () => {
+    for (const a of ['user.delete', 'service.delete', 'service.revoke', 'user.disable', 'service.key.revoke', 'service.key.delete'])
+      expect(actionTone(a), a).toBe('danger')
+    for (const a of ['user.create', 'service.restore', 'service.update', 'upload', 'auth.login', 'auth.session_expired', 'user.enable'])
+      expect(actionTone(a), a).toBe('neutral')
   })
 })

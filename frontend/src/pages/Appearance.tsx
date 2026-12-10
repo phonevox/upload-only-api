@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react'
 import { errorText } from '../api'
 import { useAppearance } from '../appearance'
 import { contrast, deriveTokens, FONTS, PRESETS, TOKENS, type Appearance, type Base, type FontId, type Mode, type Scheme, type Token, type Tokens } from '../theme'
-import { Button, Card, ConfirmDialog, cx, PageHeader, Select, useToast } from '../ui/ui'
+import { Button, Card, ConfirmDialog, cx, PageHeader, Select, useToast, UnsavedBar } from '../ui/ui'
 
 const MODES: { id: Mode; label: string }[] = [
   { id: 'system', label: 'sistema' },
@@ -204,14 +204,10 @@ export function AppearancePage() {
 
       </div>
 
-      <div className="sticky bottom-0 z-20 -mx-4 mt-8 flex flex-wrap items-center justify-between gap-2 bg-nav px-4 py-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] sm:mx-0">
+      <div className="mt-8">
         <Button variant="secondary" onClick={() => setConfirmReset(true)} disabled={pending}>restaurar padrão</Button>
-        <div className="flex items-center gap-1">
-          {dirty && <span className="mr-2 text-sm text-muted">alterações não salvas</span>}
-          <Button variant="secondary" onClick={() => setDraft(null)} disabled={!dirty || pending}>descartar</Button>
-          <Button variant="primary" onClick={() => void submit()} pending={pending} disabled={!dirty}>[salvar]</Button>
-        </div>
       </div>
+      <UnsavedBar dirty={dirty} pending={pending} onDiscard={() => setDraft(null)} onSave={() => void submit()} />
 
       <ConfirmDialog open={confirmReset} title="Voltar ao tema padrão?" confirmLabel="Restaurar" pending={pending} onCancel={() => setConfirmReset(false)} onConfirm={() => void doReset()}>
         Suas cores salvas são apagadas e o painel volta ao preset lima + violeta, seguindo o tema do sistema.

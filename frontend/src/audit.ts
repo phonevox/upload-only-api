@@ -26,14 +26,11 @@ const LABELS: Record<string, string> = {
   'alerts.test': 'testou os alertas',
 }
 
-export type ActionTone = 'success' | 'info' | 'danger' | 'neutral'
-/** Cor do selo da ação: criar/reativar verde, apagar/revogar vermelho, o resto que muda algo azul. */
+export type ActionTone = 'danger' | 'neutral'
+/** Cor só onde importa: o que apaga ou tira acesso fica vermelho; o resto é texto simples. */
 export function actionTone(action: string): ActionTone {
   const verb = action.split('.').pop() ?? action
-  if (verb === 'create' || verb === 'restore') return 'success'
-  if (verb === 'delete' || verb === 'revoke') return 'danger'
-  if (['update', 'token', 'request', 'run', 'login', 'upload'].includes(verb)) return 'info'
-  return 'neutral'
+  return verb === 'delete' || verb === 'revoke' || verb === 'disable' ? 'danger' : 'neutral'
 }
 
 export const actionLabel = (action: string) => LABELS[action] ?? action

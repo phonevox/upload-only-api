@@ -4,7 +4,7 @@ import { useState, type FormEvent } from 'react'
 import { flushSync } from 'react-dom'
 import { api, ApiError, errorText, type RotatorConfig, type RotatorStatus } from '../api'
 import { useResource } from '../useResource'
-import { Alert, Button, Card, Checkbox, ErrorState, Field, Help, HoverTip, Input, PageHeader, PullToRefresh, RefreshButton, Skeleton, useToast } from '../ui/ui'
+import { Alert, Button, Card, Checkbox, ErrorState, Field, Help, HoverTip, Input, PageHeader, PullToRefresh, RefreshButton, Skeleton, useToast, UnsavedBar } from '../ui/ui'
 import { CronField } from './CronField'
 
 const DRIVE_ID = /^[\w-]{10,}$/
@@ -117,7 +117,7 @@ function ConfigForm({ saved, onSaved }: { saved: RotatorConfig; onSaved: (c: Rot
   const noTargets = !d.clientsFolderId.trim() && d.manualRotate.every((m) => !m.id.trim())
 
   return (
-    <form onSubmit={submit} noValidate className="flex flex-col gap-8">
+    <form id="retention-form" onSubmit={submit} noValidate className="flex flex-col gap-8">
       {!canConfigure && <Alert tone="accent">Você pode ver a retenção, mas não tem permissão para mudar.</Alert>}
       <fieldset disabled={!canConfigure} className="contents">
       {formError && <Alert tone="danger"><span role="alert">{formError}</span></Alert>}
@@ -215,18 +215,7 @@ function ConfigForm({ saved, onSaved }: { saved: RotatorConfig; onSaved: (c: Rot
       </fieldset>
       </HoverTip>
 
-      {/* barra de alterações pendentes */}
-      {dirty && (
-        <div className="sticky bottom-0 z-20 -mx-4 bg-nav px-4 py-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] sm:mx-0">
-          <div className="flex items-center justify-between gap-3">
-            <p className="text-sm text-muted">Você tem alterações não salvas.</p>
-            <div className="flex gap-2">
-              <Button onClick={() => { setD(initial); setErrors({}); setFormError(null) }} disabled={pending}>Descartar</Button>
-              <Button type="submit" variant="primary" pending={pending}>Salvar</Button>
-            </div>
-          </div>
-        </div>
-      )}
+      <UnsavedBar dirty={dirty} pending={pending} form="retention-form" onDiscard={() => { setD(initial); setErrors({}); setFormError(null) }} />
       </fieldset>
     </form>
   )

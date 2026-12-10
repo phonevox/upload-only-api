@@ -28,7 +28,7 @@ export function LoginPage() {
         {/* mesmo cabeçalho do painel (título, régua, subtítulo), centralizado */}
         <div className="text-center">
           <h1 className="border-b border-line pb-2 text-[34px] leading-none font-bold">uoe<span className="text-link">/</span>painel</h1>
-          <p className="mt-2 text-xs text-muted">upload-only-api · drive · rotator de backups</p>
+          <p className="mt-2 text-xs text-muted">backups das centrais, guardados no drive e rotacionados</p>
         </div>
         <form onSubmit={submit} className="flex flex-col gap-4">
           <Field label="Usuário">

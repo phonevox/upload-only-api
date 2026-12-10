@@ -1,9 +1,9 @@
 import { useEffect, useRef, useState } from 'react'
 import { api, errorText, type AuditEvent } from '../api'
-import { actionLabel, actionTone, AUDIT_CATEGORIES, formatValue, splitDetails, type ActionTone } from '../audit'
+import { actionLabel, actionTone, AUDIT_CATEGORIES, formatValue, splitDetails } from '../audit'
 import { formatDateTime, formatRelative } from '../format'
 import { useResource } from '../useResource'
-import { Button, Checkbox, cx, Dialog, Empty, ErrorState, Input, PageHeader, PullToRefresh, RefreshButton, Segmented, Skeleton, useToast, SearchInput } from '../ui/ui'
+import { Button, Checkbox, Dialog, Empty, ErrorState, Input, PageHeader, PullToRefresh, RefreshButton, Segmented, Skeleton, useToast, SearchInput, Clip } from '../ui/ui'
 
 type Page = { data: AuditEvent[]; nextCursor: number | null }
 
@@ -100,10 +100,15 @@ export function AuditPage() {
                     <td className="whitespace-nowrap" title={formatDateTime(e.at)}>{formatRelative(e.at)}</td>
                     <td className="whitespace-nowrap">{who(e)}</td>
                     <td className="whitespace-nowrap"><ActionChip action={e.action} /></td>
-                    <td className="max-w-72 truncate font-mono text-muted" title={e.target ?? undefined}>{e.target ?? '—'}</td>
-                    <td className="whitespace-nowrap">
-                      {e.ok ? <span className="text-success">ok</span> : <b className="text-danger">falhou</b>}
-                      {!e.ok && typeof e.details?.reason === 'string' && <span className="ml-2 text-muted">{e.details.reason}</span>}
+                    <td className="max-w-64 font-mono text-muted">{e.target ? <Clip text={e.target} /> : '—'}</td>
+                    {/* motivo da falha corta com "…" e abre num balão: a coluna não empurra a tabela */}
+                    <td className="max-w-56">
+                      {e.ok ? <span className="text-success">ok</span> : (
+                        <span className="flex min-w-0 items-baseline gap-2">
+                          <b className="shrink-0 text-danger">falhou</b>
+                          {typeof e.details?.reason === 'string' && <Clip text={e.details.reason} className="text-muted" />}
+                        </span>
+                      )}
                     </td>
                     <td className="w-px text-right"><button type="button" className="link" onClick={() => setOpen(e.id)}>ver</button></td>
                   </tr>
@@ -123,16 +128,11 @@ export function AuditPage() {
   )
 }
 
-const CHIP: Record<ActionTone, string> = {
-  success: '[--t:var(--color-success)] text-success',
-  info: '[--t:var(--color-link)] text-link',
-  danger: '[--t:var(--color-danger)] text-danger',
-  neutral: '[--t:var(--color-muted)] text-muted',
-}
-/** Ação como selo tingido: criar verde, editar azul, apagar vermelho. */
-export const ActionChip = ({ action }: { action: string }) => (
-  <span className={cx('bg-[color-mix(in_oklab,var(--t)_16%,transparent)] px-1.5 py-0.5 text-xs font-bold', CHIP[actionTone(action)])}>{actionLabel(action)}</span>
-)
+/** Ação: texto simples; só o que apaga ou tira acesso vira selo vermelho. */
+export const ActionChip = ({ action }: { action: string }) =>
+  actionTone(action) === 'danger'
+    ? <span className="bg-[color-mix(in_oklab,var(--color-danger)_16%,transparent)] px-1.5 py-0.5 text-xs font-bold text-danger">{actionLabel(action)}</span>
+    : <span>{actionLabel(action)}</span>
 
 function EventDialog({ e, onClose }: { e: AuditEvent; onClose: () => void }) {
   const { changes, rest } = splitDetails(e.details)

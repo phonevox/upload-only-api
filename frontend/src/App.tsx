@@ -62,7 +62,7 @@ export function App() {
       {/* cabeçalho no estilo cgit: título, régua, subtítulo; abas numa faixa de ponta a ponta com a sessão à direita */}
       <header className="mx-auto max-w-[1100px] px-4 pt-6 pb-4">
         <p className="border-b border-line pb-2 text-[28px] leading-none">uoe<span className="text-link">/</span>painel</p>
-        <p className="mt-2 text-xs text-muted">upload-only-api · drive · rotator de backups</p>
+        <p className="mt-2 text-xs text-muted">backups das centrais, guardados no drive e rotacionados</p>
       </header>
       <div className="mx-auto max-w-[1100px] px-4">
         <nav aria-label="Principal" className="flex flex-wrap items-center gap-1 bg-nav p-1">
