@@ -86,7 +86,7 @@ function AlertsForm({ saved, onSaved }: { saved: AlertConfig; onSaved: (c: Alert
             <AlertRule
               enabled={d.staleEnabled} onToggle={(v) => set('staleEnabled', v)}
               before="Sem backup há mais de" after="horas" value={d.staleHours} onValue={(v) => set('staleHours', v)} min={1} max={720}
-              error={errors.staleHours} help="Central ativa que não manda backup há mais que isso. Central que nunca mandou conta a partir da criação."
+              error={errors.staleHours} help="Conta de serviço (Central) que demorou mais que o tempo configurado desde o último backup; desconsidera contas que nunca enviaram nada."
             />
             <AlertRule
               enabled={d.multiIpEnabled} onToggle={(v) => set('multiIpEnabled', v)}

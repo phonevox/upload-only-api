@@ -18,15 +18,15 @@ export function isPrivateIp(ip) {
 /**
  * accounts: centrais ({ name, displayName, createdAt, lastUsedAt, revokedAt }).
  * uploads: uploads com sucesso de centrais ({ actor: 'svc:<nome>', ip, at }).
- * - sem backup: central ativa cujo último backup (ou a criação, se nunca enviou) passou de staleHours;
+ * - sem backup: central ativa que já enviou e cujo último backup passou de staleHours (quem nunca enviou fica de fora);
  * - mais de um IP: central ativa que enviou de 2+ IPs públicos nos últimos ipWindowDays.
  */
 export function buildAlerts({ accounts, uploads, now, staleHours, ipWindowDays }) {
   const active = accounts.filter((a) => !a.revokedAt);
   const staleLimit = now.getTime() - staleHours * HOUR;
   const stale = active
-    .filter((a) => new Date(a.lastUsedAt ?? a.createdAt).getTime() < staleLimit)
-    .map((a) => ({ name: a.name, displayName: a.displayName ?? null, lastUsedAt: a.lastUsedAt ?? null, never: !a.lastUsedAt }));
+    .filter((a) => a.lastUsedAt && new Date(a.lastUsedAt).getTime() < staleLimit)
+    .map((a) => ({ name: a.name, displayName: a.displayName ?? null, lastUsedAt: a.lastUsedAt, never: false }));
 
   const since = now.getTime() - ipWindowDays * 24 * HOUR;
   const ipsBy = new Map();

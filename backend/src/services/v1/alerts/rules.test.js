@@ -8,7 +8,7 @@ const up = (name, ip, hoursAgo = 2) => ({ actor: `svc:${name}`, ip, at: h(hoursA
 const cfg = { staleHours: 48, ipWindowDays: 7 };
 
 describe('central sem backup', () => {
-  it('passou do limite, ou nunca enviou depois de criada há mais que o limite', () => {
+  it('só quem já enviou e passou do limite; quem nunca enviou fica de fora', () => {
     const { stale } = buildAlerts({ now, ...cfg, uploads: [], accounts: [
       acc('ok', { lastUsedAt: h(47) }),
       acc('parada', { lastUsedAt: h(49) }),
@@ -16,7 +16,7 @@ describe('central sem backup', () => {
       acc('recem-criada', { lastUsedAt: null, createdAt: h(5) }),
       acc('revogada', { lastUsedAt: h(500), revokedAt: h(400) }),
     ] });
-    expect(stale.map((s) => [s.name, s.never])).toEqual([['parada', false], ['nunca', true]]);
+    expect(stale.map((s) => s.name)).toEqual(['parada']);
   });
 });
 
