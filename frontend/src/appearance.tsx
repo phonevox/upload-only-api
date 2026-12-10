@@ -61,9 +61,8 @@ export function AppearanceProvider({ children }: { children: ReactNode }) {
     paint(resolved.tokens, resolved.font, resolved.scheme)
   }, [resolved, saved, draft])
 
-  // ícone da aba nas cores do preset, sempre com o fundo do modo escuro (fundo claro some na aba);
-  // inclui o rascunho da tela Aparência, para ver como fica
-  useEffect(() => setFavicon({ bg: active.base.bgDark, accent: active.base.c10 }), [active])
+  // ícone da aba nas cores do tema (inclusive no rascunho da tela Aparência, para ver como fica)
+  useEffect(() => setFavicon({ bg: resolved.tokens.bg, accent: resolved.tokens.accent }), [resolved])
 
   // só o salvo vai para o cache (o rascunho da tela Aparência não)
   useEffect(() => {
