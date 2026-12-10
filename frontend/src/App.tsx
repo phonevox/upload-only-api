@@ -50,7 +50,6 @@ export function App() {
   if (route.length === 0) page = <HomePage />
   else if (route[0] === 'rotator') page = <RotatorPage />
   else if (route[0] === 'runs' && route[1]) page = <RunPage id={route[1]} />
-  // endereços antigos (#/contas/...) viram os novos em startRouter (router.ts)
   else if (route[0] === 'settings') page = <ConfigPage section={route[1]} />
   else if (route[0] === 'accounts') page = <ContasPage section={route[1]} />
   else if (route[0] === 'audit') page = <AuditPage />
