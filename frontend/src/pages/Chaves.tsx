@@ -46,7 +46,7 @@ export function ChavesPage() {
     <PullToRefresh onRefresh={() => list.reload()}>
       <PageHeader
         title="chaves de provisionamento"
-        description="O técnico usa uma chave na central para ela criar a própria conta. A chave só cria centrais: não entra no painel nem manda backup."
+        description="Criam centrais pelo pvx, sem senha."
         actions={<>
           <RefreshButton onClick={() => void list.reload()} pending={list.loading} />
           {canOperate && <Button variant="primary" onClick={() => setEditing('new')}><IconPlus /> Nova chave</Button>}
@@ -57,7 +57,7 @@ export function ChavesPage() {
         <ErrorState error={list.error} onRetry={() => void list.reload()} />
       ) : rows.length === 0 ? (
         <Empty title="Nenhuma chave ainda" action={canOperate && <Button onClick={() => setEditing('new')}>criar a primeira</Button>}>
-          Sem chave, as centrais só são criadas aqui no painel, e o técnico cola o token delas no pvx.
+          Sem chave, crie as centrais aqui no painel.
         </Empty>
       ) : (
         <div className="overflow-x-auto">

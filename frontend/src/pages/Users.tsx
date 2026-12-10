@@ -2,11 +2,12 @@ import { useMemo, useState, type FormEvent } from 'react'
 import { api, ApiError, errorText, type Role, type ServiceAccount, type User } from '../api'
 import { useAuth } from '../auth'
 import { useResource } from '../useResource'
-import { Badge, Button, Checkbox, cx, Tip, ConfirmDialog, Dialog, Empty, ErrorState, Field, Input, PageHeader, PullToRefresh, RefreshButton, RowMenu, Select, Skeleton, useToast, type RowAction, SearchInput } from '../ui/ui'
+import { Badge, Button, Checkbox, Clip, cx, Tip, ConfirmDialog, Dialog, Empty, ErrorState, Field, Input, PageHeader, PullToRefresh, RefreshButton, RowMenu, Select, Skeleton, useToast, type RowAction, SearchInput } from '../ui/ui'
 import { can, choicesFor, defaultPermissions, DEPENDS_ON, PERMISSION_GROUPS, PERMISSIONS, PRESETS, presetOf, withDependencies, type Permission } from '../permissions'
 import { IconFolder, IconMail, IconPlus, IconShield } from '../ui/icons'
 import { levelOf, sortUsers, type Level, type SortDir, type UserSortKey } from '../userSort'
 import { TokenDialog } from './Centrais'
+import { hasSecret, NO_SECRET_MESSAGE } from '../secrets'
 
 /** Nome de central a partir do usuário: a central só aceita minúsculas, números e - ("clinica_ad" vira "clinica-ad"). */
 const centralName = (username: string) => username.toLowerCase().replace(/[^a-z0-9-]+/g, '-').replace(/^-+|-+$/g, '')
@@ -29,6 +30,8 @@ export function UsersPage() {
   const centrals = useResource<{ data: ServiceAccount[] }>(can(me, 'panel.view') ? '/v1/service-accounts' : null)
   const centralNames = useMemo(() => new Set((centrals.data?.data ?? []).map((c) => c.name)), [centrals.data])
   const [converting, setConverting] = useState<User | null>(null)
+  const [disabling, setDisabling] = useState<User | null>(null)
+  const [statusPending, setStatusPending] = useState(false)
   const [convertPending, setConvertPending] = useState(false)
   const [issued, setIssued] = useState<{ account: ServiceAccount; token: string } | null>(null)
   const convertible = (u: User) => u.role === 'user' && !u.custom && !!u.root_path && centralName(u.username).length >= 2
@@ -56,8 +59,26 @@ export function UsersPage() {
     ...(can(me, 'panel.operate') && convertible(u)
       ? [{ label: centralNames.has(centralName(u.username)) ? 'Já é central' : 'Converter para central', onSelect: () => setConverting(u), disabled: centralNames.has(centralName(u.username)) }]
       : []),
+    // desativar: mesmas travas de apagar (root, a própria conta, quem você não gerencia)
+    u.disabledAt
+      ? { label: 'Reativar', onSelect: () => void setStatus(u, false), disabled: !can(me, 'users.edit') || !canManage(u) }
+      : { label: 'Desativar', danger: true, onSelect: () => setDisabling(u), disabled: !can(me, 'users.edit') || !canManage(u) || isRoot(u) || u.username === me?.username },
     { label: 'Apagar', danger: true, onSelect: () => setRemoving(u), disabled: !can(me, 'users.delete') || !canManage(u) || isRoot(u) || u.username === me?.username },
   ]
+
+  async function setStatus(u: User, disable: boolean) {
+    setStatusPending(true)
+    try {
+      const res = await api<{ disabledAt: string | null }>(`/v1/users/${encodeURIComponent(u.username)}/${disable ? 'disable' : 'enable'}`, { method: 'POST' })
+      users.setData((d) => d && { data: d.data.map((x) => (x.username === u.username ? { ...x, disabledAt: res.disabledAt } : x)) })
+      toast(disable ? `${u.username} desativada.` : `${u.username} reativada.`)
+      setDisabling(null)
+    } catch (err) {
+      toast(errorText(err), 'danger')
+    } finally {
+      setStatusPending(false)
+    }
+  }
 
   async function convert() {
     if (!converting) return
@@ -153,6 +174,9 @@ export function UsersPage() {
         </>}
       </ConfirmDialog>
       {issued && <TokenDialog issued={issued} onClose={() => setIssued(null)} />}
+      <ConfirmDialog open={!!disabling} title="Desativar conta" confirmLabel="Desativar" pending={statusPending} onCancel={() => setDisabling(null)} onConfirm={() => disabling && void setStatus(disabling, true)}>
+        <b className="[overflow-wrap:anywhere]">{disabling?.username}</b> deixa de entrar no painel e de enviar backup na hora. Reativar devolve o acesso com o mesmo token.
+      </ConfirmDialog>
       <ConfirmDialog open={!!removing} title="Apagar usuário" confirmLabel="Apagar" pending={removePending} onCancel={() => setRemoving(null)} onConfirm={() => void remove()}>
         Apagar <b className="[overflow-wrap:anywhere]">{removing?.username}</b>? O token dele para de funcionar na hora. Não dá para desfazer.
       </ConfirmDialog>
@@ -196,7 +220,7 @@ function UserRow({ user: u, isMe, isCentral, locked, actions }: { user: User; is
     <li className="flex items-center gap-2 pr-2">
       <div
         aria-description={locked ? 'Só um superadmin pode alterar esta conta.' : undefined}
-        className={cx('flex min-w-0 flex-1 flex-col gap-1 px-4 py-3', COLS)}
+        className={cx('flex min-w-0 flex-1 flex-col gap-1 px-4 py-3', COLS, u.disabledAt && 'opacity-60')}
       >
         <span className="flex min-w-0 items-center gap-2">
           {/* ">" marca a sua conta; a coluna existe em todas as linhas para os nomes ficarem alinhados */}
@@ -206,6 +230,7 @@ function UserRow({ user: u, isMe, isCentral, locked, actions }: { user: User; is
           <span className="min-w-0">
             <span className="flex items-center gap-2">
               <span className="truncate font-bold" title={u.username}>{u.username}</span>
+              {u.disabledAt && <Badge tone="danger">inativa</Badge>}
               {isCentral && <Badge>central</Badge>}
             </span>
           </span>
@@ -215,6 +240,7 @@ function UserRow({ user: u, isMe, isCentral, locked, actions }: { user: User; is
         <span className="flex min-w-0 items-center gap-x-4 text-sm text-muted">
           {u.root_path && <span className="flex min-w-0 items-center gap-1.5"><IconFolder className="size-3.5 shrink-0" aria-label="Pasta raiz" /><span className="truncate font-mono text-xs">{u.root_path}</span></span>}
           {u.email && <span className="flex min-w-0 items-center gap-1.5"><IconMail className="size-3.5 shrink-0" aria-label="Email" /><span className="truncate">{u.email}</span></span>}
+          {u.description && <Clip text={u.description} className="min-w-0 text-xs" />}
         </span>
       </div>
       <RowMenu label={`Opções de ${u.username}`} actions={actions} />
@@ -281,6 +307,9 @@ function UserDialog({ target, me, onClose, onSaved }: { target: User | 'new' | n
     if (val('root_path') || !isNew) body.root_path = val('root_path')
     // edição: campos vazios que já estavam vazios não vão; a API não aceita string vazia
     for (const k of ['email', 'root_path']) if (!body[k]) delete body[k]
+    // nota: vazia na edição apaga; na criação, só vai se tiver texto
+    if (val('description') || !isNew) body.description = val('description') || null
+    if (hasSecret(val('description'))) { setErrors({ description: NO_SECRET_MESSAGE }); return }
 
     setPending(true)
     setErrors({})
@@ -325,6 +354,9 @@ function UserDialog({ target, me, onClose, onSaved }: { target: User | 'new' | n
           {(x) => <Input id={x.id} aria-describedby={x.describedBy} aria-invalid={x.invalid} name="root_path" defaultValue={u?.root_path ?? ''} placeholder="ex.: clientes/acme" className="font-mono" spellCheck={false} autoComplete="off" />}
         </Field>
         </div>
+        <Field label="Nota (opcional)" error={errors.description}>
+          {(x) => <Input id={x.id} aria-describedby={x.describedBy} aria-invalid={x.invalid} name="description" defaultValue={u?.description ?? ''} maxLength={500} placeholder="ex.: central da matriz, contato João" autoComplete="off" />}
+        </Field>
         <Field
           label="Permissões"
           error={errors.role ?? errors.permissions}

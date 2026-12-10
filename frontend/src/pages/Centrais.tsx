@@ -1,13 +1,13 @@
 import { useMemo, useState, type FormEvent } from 'react'
 import { useAuth } from '../auth'
 import { can } from '../permissions'
-import { api, ApiError, errorText, type ServiceAccount } from '../api'
+import { api, ApiError, errorText, type CentralAlerts, type ServiceAccount } from '../api'
 import { formatDateTime, formatRelative } from '../format'
 import { conventionRootPath } from '../rootPath'
 import { hasSecret, NO_SECRET_MESSAGE } from '../secrets'
 import { useResource } from '../useResource'
 import { IconPlus } from '../ui/icons'
-import { Badge, Button, ConfirmDialog, Dialog, Empty, ErrorState, Field, Input, PageHeader, PullToRefresh, RefreshButton, RowMenu, Skeleton, useToast, SearchInput, Clip } from '../ui/ui'
+import { Badge, Button, ConfirmDialog, Dialog, Empty, ErrorState, Field, Input, PageHeader, PullToRefresh, RefreshButton, RowMenu, Skeleton, useToast, SearchInput, Clip, cx, Select, Tip } from '../ui/ui'
 
 type Issued = { account: ServiceAccount; token: string }
 type Confirm = { kind: 'token' | 'revoke' | 'delete'; account: ServiceAccount }
@@ -17,7 +17,7 @@ const labelOf = (a: ServiceAccount) => a.displayName || a.name
 
 const CONFIRM = {
   token: { title: 'Gerar token novo?', label: 'Gerar', text: 'O token atual para de valer na hora, e a central para de mandar backup até receber o novo.' },
-  revoke: { title: 'Revogar esta conta?', label: 'Revogar', text: 'A central para de mandar backup até você reativar a conta; o token continua o mesmo.' },
+  revoke: { title: 'Desativar esta central?', label: 'Desativar', text: 'A central para de mandar backup até você reativar; o token continua o mesmo.' },
   delete: { title: 'Apagar esta conta?', label: 'Apagar', text: 'A conta some de vez e o token dela para de funcionar.' },
 }
 
@@ -35,7 +35,7 @@ export function CentraisPage() {
     try {
       const base = `/v1/service-accounts/${c.account.id}`
       if (c.kind === 'token') setIssued(await api<Issued>(`${base}/token`, { method: 'POST' }))
-      else if (c.kind === 'revoke') { await api(`${base}/revoke`, { method: 'POST' }); toast(`${labelOf(c.account)} revogada.`) }
+      else if (c.kind === 'revoke') { await api(`${base}/revoke`, { method: 'POST' }); toast(`${labelOf(c.account)} desativada.`) }
       else { await api(base, { method: 'DELETE' }); toast(`${labelOf(c.account)} apagada.`) }
       setConfirm(null)
       void list.reload({ silent: true })
@@ -57,9 +57,15 @@ export function CentraisPage() {
   }
 
   const [q, setQ] = useState('')
+  const [onlyAlerts, setOnlyAlerts] = useState(false)
+  const alerts = useResource<CentralAlerts>('/v1/alerts')
+  const staleNames = useMemo(() => new Set((alerts.data?.stale ?? []).map((s) => s.name)), [alerts.data])
+  const ipsOf = useMemo(() => new Map((alerts.data?.multiIp ?? []).map((m) => [m.name, m.ips])), [alerts.data])
   const all = useMemo(() => list.data?.data ?? [], [list.data])
   const needle = q.trim().toLowerCase()
-  const rows = needle ? all.filter((a) => [a.name, a.displayName ?? '', a.root_path, a.description ?? ''].some((v) => v.toLowerCase().includes(needle))) : all
+  const rows = all
+    .filter((a) => !onlyAlerts || staleNames.has(a.name) || ipsOf.has(a.name))
+    .filter((a) => !needle || [a.name, a.displayName ?? '', a.root_path, a.description ?? ''].some((v) => v.toLowerCase().includes(needle)))
   return (
     <PullToRefresh onRefresh={() => list.reload()}>
       <PageHeader
@@ -69,13 +75,21 @@ export function CentraisPage() {
           <RefreshButton onClick={() => void list.reload()} pending={list.loading} />
           {canOperate && <Button variant="primary" onClick={() => setEditing('new')}><IconPlus /> Nova central</Button>}
         </>}
-        below={all.length > 0 && <SearchInput aria-label="Buscar central" placeholder="Buscar por nome, pasta ou descrição…" value={q} onValue={setQ} className="sm:max-w-sm" />}
+        below={all.length > 0 && (
+          <div className="flex flex-col gap-2 sm:flex-row">
+            <SearchInput aria-label="Buscar central" placeholder="Buscar por nome, pasta ou descrição…" value={q} onValue={setQ} className="sm:max-w-sm" />
+            <Select aria-label="Filtrar por alerta" value={onlyAlerts ? 'alerta' : ''} onChange={(e) => setOnlyAlerts(e.target.value === 'alerta')} className="sm:max-w-56">
+              <option value="">Todas as centrais</option>
+              <option value="alerta">Só com alerta ({staleNames.size + [...ipsOf.keys()].filter((n) => !staleNames.has(n)).length})</option>
+            </Select>
+          </div>
+        )}
       />
 
       {list.loading ? <Skeleton rows={4} /> : list.error ? (
         <ErrorState error={list.error} onRetry={() => void list.reload()} />
-      ) : rows.length === 0 && needle ? (
-        <Empty title={`Nenhuma central com “${q.trim()}”`} action={<Button onClick={() => setQ('')}>Limpar busca</Button>} />
+      ) : rows.length === 0 && (needle || onlyAlerts) ? (
+        <Empty title={onlyAlerts && !needle ? 'Nenhuma central com alerta' : 'Nenhuma central com esse filtro'} action={<Button onClick={() => { setQ(''); setOnlyAlerts(false) }}>Limpar filtros</Button>} />
       ) : rows.length === 0 ? (
         <Empty title="Nenhuma central ainda" action={canOperate && <Button onClick={() => setEditing('new')}>criar a primeira</Button>}>
           As centrais configuradas antes disso continuam usando contas de usuário e seguem funcionando normalmente.
@@ -89,14 +103,16 @@ export function CentraisPage() {
                 <tr key={a.id}>
                   {/* textos longos cortam com "…" e abrem num balão: a tabela não estica para os lados */}
                   <td className="max-w-72">
-                    <span className="flex items-center gap-2 whitespace-nowrap"><Clip text={labelOf(a)} className="font-bold" /> {a.revokedAt && <Badge tone="danger">revogada</Badge>}</span>
+                    <span className="flex items-center gap-2 whitespace-nowrap"><Clip text={labelOf(a)} className="font-bold" /> {a.revokedAt && <Badge tone="danger">inativa</Badge>}
+                      {ipsOf.get(a.name) && <Tip text={`Enviou de ${ipsOf.get(a.name)!.length} IPs nos últimos ${alerts.data?.ipWindowDays} dias: ${ipsOf.get(a.name)!.join(', ')}. Pode ser o mesmo token em duas centrais.`} label="Mais de um IP"><Badge tone="warning">{ipsOf.get(a.name)!.length} IPs</Badge></Tip>}</span>
                     {a.displayName && <Clip text={a.name} className="font-mono text-xs text-muted" />}
                     {a.description && <Clip text={a.description} className="text-xs text-muted" />}
                   </td>
                   <td className="max-w-56 font-mono text-muted"><Clip text={a.root_path} /></td>
                   <td className="font-mono whitespace-nowrap text-muted">uoe_svc_{a.tokenPrefix}…</td>
-                  <td className="whitespace-nowrap" title={a.lastUsedAt ? formatDateTime(a.lastUsedAt) : undefined}>
-                    {a.lastUsedAt ? formatRelative(a.lastUsedAt) : <span className="text-muted">nunca</span>}
+                  {/* sem backup há mais que o limite dos alertas: vermelho */}
+                  <td className={cx('whitespace-nowrap', staleNames.has(a.name) && 'font-bold text-danger')} title={a.lastUsedAt ? formatDateTime(a.lastUsedAt) : undefined}>
+                    {a.lastUsedAt ? formatRelative(a.lastUsedAt) : <span className={staleNames.has(a.name) ? undefined : 'text-muted'}>nunca</span>}
                   </td>
                   <td className="w-px text-right">
                     {canOperate && <RowMenu
@@ -106,7 +122,7 @@ export function CentraisPage() {
                         { label: 'Gerar token novo', onSelect: () => setConfirm({ kind: 'token', account: a }) },
                         a.revokedAt
                           ? { label: 'Reativar', onSelect: () => void restore(a) }
-                          : { label: 'Revogar', onSelect: () => setConfirm({ kind: 'revoke', account: a }), danger: true },
+                          : { label: 'Desativar', onSelect: () => setConfirm({ kind: 'revoke', account: a }), danger: true },
                         { label: 'Apagar', onSelect: () => setConfirm({ kind: 'delete', account: a }), danger: true },
                       ]}
                     />}

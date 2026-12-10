@@ -20,6 +20,10 @@ const LABELS: Record<string, string> = {
   'service.key.revoke': 'revogou chave de provisionamento',
   'service.key.delete': 'apagou chave de provisionamento',
   'auth.session_expired': 'sessão expirou',
+  'user.disable': 'desativou conta',
+  'user.enable': 'reativou conta',
+  'alerts.update': 'mudou os alertas',
+  'alerts.test': 'testou os alertas',
 }
 
 export type ActionTone = 'success' | 'info' | 'danger' | 'neutral'

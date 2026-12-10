@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react'
-import type { AuditEvent, RotatorConfig, RotatorStatus, RunSummary } from '../api'
+import type { AuditEvent, CentralAlerts, RotatorConfig, RotatorStatus, RunSummary } from '../api'
 import { attention } from '../attention'
 import { useAuth } from '../auth'
 import { can } from '../permissions'
@@ -119,7 +119,8 @@ export function HomePage() {
   const config = useResource<RotatorConfig>(sees ? '/v1/rotator/config' : null)
   const runs = useResource<{ data: RunSummary[] }>(sees ? '/v1/rotator/runs?limit=5' : null)
   useInterval(() => { status.reload(); runs.reload() }, 15000)
-  const warn = status.data ? attention(status.data, config.data) : []
+  const alerts = useResource<CentralAlerts>(sees ? '/v1/alerts' : null)
+  const warn = status.data ? attention(status.data, config.data, alerts.data) : []
 
   return (
     <div className="flex flex-col gap-8">
@@ -129,7 +130,7 @@ export function HomePage() {
       {warn.length > 0 && (
         <section aria-label="Precisa de atenção" className="flex flex-col gap-1">
           {warn.map((w) => (
-            <a key={w.path} href={href(w.path)} className="group flex items-baseline gap-3 border-l-2 border-warning bg-[color-mix(in_oklab,var(--color-warning)_14%,var(--color-bg))] px-3.5 py-2.5 text-warning-ink hover:bg-hover hover:text-hover-ink">
+            <a key={w.text} href={href(w.path)} className="group flex items-baseline gap-3 border-l-2 border-warning bg-[color-mix(in_oklab,var(--color-warning)_14%,var(--color-bg))] px-3.5 py-2.5 text-warning-ink hover:bg-hover hover:text-hover-ink">
               <b aria-hidden="true">!</b>
               <span className="flex-1">{w.text}</span>
               <span className="group-hover:underline">ver →</span>

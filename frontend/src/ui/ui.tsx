@@ -112,7 +112,8 @@ export function Tip({ text, children, label, className, id, onlyIfClipped }: { t
     <>
       <span
         ref={anchor}
-        tabIndex={0}
+        // fora da navegação por Tab (atrapalhava quem preenche o formulário); clique e toque ainda focam e abrem
+        tabIndex={-1}
         aria-label={label}
         aria-describedby={tipId}
         onMouseEnter={show}
@@ -240,7 +241,7 @@ export function Empty({ title, children, action }: { title: string; children?: R
   return (
     <div className="flex flex-col items-start gap-2 py-10">
       <p className="font-bold"><span className="text-link">##</span> {title}</p>
-      {children && <p className="max-w-sm text-sm text-muted">{children}</p>}
+      {children && <p className="max-w-prose text-sm text-muted">{children}</p>}
       {action && <div className="mt-2">{action}</div>}
     </div>
   )
