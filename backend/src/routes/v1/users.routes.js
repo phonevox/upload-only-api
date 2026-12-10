@@ -1,4 +1,4 @@
-import { registerUser, loginUser, updateUser, deleteUser, listUsers, getMe, putMyAppearance, deleteMyAppearance } from "../../controllers/v1/users.controller.js";
+import { registerUser, loginUser, updateUser, deleteUser, listUsers, getMe, putMyAppearance, deleteMyAppearance, disableUser, enableUser } from "../../controllers/v1/users.controller.js";
 import { requireAuth, requirePermission } from "../../middlewares/auth.js";
 
 export default async function userRoutes(fastify, opts) {
@@ -22,6 +22,8 @@ export default async function userRoutes(fastify, opts) {
         onRequest: [requireAuth, requirePermission('users.edit') ],
         handler: updateUser
     })
+    fastify.post('/users/:username/disable', { onRequest: [requireAuth, requirePermission('users.edit')], handler: disableUser })
+    fastify.post('/users/:username/enable', { onRequest: [requireAuth, requirePermission('users.edit')], handler: enableUser })
     fastify.delete('/users/:username', {
         onRequest: [requireAuth, requirePermission('users.delete') ],
         handler: deleteUser

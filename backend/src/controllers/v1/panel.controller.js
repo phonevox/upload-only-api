@@ -20,6 +20,10 @@ export async function panelLogin(req, res) {
         return res.status(401).send({ error: "Invalid credentials" });
     }
 
+    if (user.disabledAt) {
+        auditReq(req, 'auth.login', { actor: username, ok: false, details: { reason: 'disabled', panel: true } });
+        return res.status(403).send({ error: "Esta conta está desativada." });
+    }
     const { token } = await createSession(user.id);
     auditReq(req, 'auth.login', { actor: username, details: { role: user.role, panel: true } });
     return res.send({ token });

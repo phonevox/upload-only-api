@@ -20,6 +20,8 @@ const withAccess = ({ permissions, ...u }) => ({ ...u, permissions: effectivePer
 const ROOT_USERNAME = "root";
 const ROOT_PROTECTED = { error: "A conta root é protegida: não pode ser apagada nem perder o papel, e só ela mesma se edita." };
 const SELF_DELETE = { error: "Você não pode apagar a própria conta." };
+const SELF_DISABLE = { error: "Você não pode desativar a própria conta." };
+const DISABLED = { error: "Esta conta está desativada." };
 
 // só superadmin cria, promove, edita ou remove superadmin
 const forbidsSuperadmin = (actor, ...roles) => actor.role !== 'superadmin' && roles.includes('superadmin');
@@ -40,6 +42,7 @@ export async function registerUser(req, res) {
     const username = validatedData.username;
     const password = validatedData.password;
     const root_path = validatedData.root_path;
+    const description = validatedData.description ?? null;
     const email = validatedData.email ?? null;
     const role = validatedData.role ?? 'user';
 
@@ -80,6 +83,7 @@ export async function registerUser(req, res) {
             password: hashedPassword,
             role,
             root_path: root_path,
+            description,
             token,
             ...(stored !== null && { permissions: stored }),
         }
@@ -121,6 +125,10 @@ export async function loginUser(req, res) {
         auditReq(req, 'auth.login', { actor: username, ok: false, details: { reason: 'invalid_credentials' } });
         return res.status(401).send({ error: "Invalid credentials" });
     }
+    if (user.disabledAt) {
+        auditReq(req, 'auth.login', { actor: username, ok: false, details: { reason: 'disabled' } });
+        return res.status(403).send(DISABLED);
+    }
 
     const token = await tokenify({ username, role: user.role });
 
@@ -148,7 +156,7 @@ export async function updateUser(req, res) {
         return res.status(400).send({ error: formatted });
     }
 
-    const { username, password, email, role, root_path, permissions } = validatedData;
+    const { username, password, email, role, root_path, permissions, description } = validatedData;
 
     if (username !== req.params.username) {
         return res.status(400).send({ error: "Username cannot be changed." });
@@ -197,6 +205,7 @@ export async function updateUser(req, res) {
     if (email !== undefined) updateData.email = email;
     if (role !== undefined) updateData.role = role;
     if (root_path !== undefined) updateData.root_path = root_path;
+    if (description !== undefined) updateData.description = description;
     if (password !== undefined) updateData.password = await generateHash(password);
 
     if (permissions !== undefined || nextRole !== existingUser.role) updateData.permissions = toDb(nextStored);
@@ -215,6 +224,7 @@ export async function updateUser(req, res) {
         email: updatedUser.email,
         role: updatedUser.role,
         root_path: updatedUser.root_path,
+        description: updatedUser.description ?? null,
     });
 }
 
@@ -260,6 +270,36 @@ export async function deleteUser(req, res) {
     return res.status(204).send({ message: "User deleted successfully." });
 }
 
+/**
+ * Desativa ou reativa uma pessoa. Desativada: não entra no painel, o token de API é recusado
+ * e as sessões abertas caem na hora. Reativar devolve o acesso com o mesmo token (a central volta sozinha).
+ */
+async function setDisabled(req, res, disabled) {
+    const action = disabled ? 'user.disable' : 'user.enable';
+    const username = req.params.username;
+    const user = await prisma.user.findUnique({ where: { username } });
+    if (!user) return res.status(404).send({ error: "User not found." });
+    if (username === ROOT_USERNAME) {
+        auditReq(req, action, { target: username, ok: false, details: { reason: 'protected_root' } });
+        return res.status(403).send(ROOT_PROTECTED);
+    }
+    if (username === req.user.username) {
+        auditReq(req, action, { target: username, ok: false, details: { reason: 'self' } });
+        return res.status(403).send(SELF_DISABLE);
+    }
+    if (!canManage(req.user, user) || forbidsSuperadmin(req.user, user.role)) {
+        auditReq(req, action, { target: username, ok: false, details: { reason: 'forbidden_target' } });
+        return res.status(403).send(user.role === 'superadmin' ? SUPERADMIN_ONLY : NO_TARGET);
+    }
+    const updated = await prisma.user.update({ where: { username }, data: { disabledAt: disabled ? new Date() : null } });
+    if (disabled) await prisma.panelSession.deleteMany({ where: { userId: user.id } });
+    auditReq(req, action, { target: username });
+    return res.send({ username, disabledAt: updated.disabledAt ?? null });
+}
+
+export const disableUser = (req, res) => setDisabled(req, res, true);
+export const enableUser = (req, res) => setDisabled(req, res, false);
+
 export async function listUsers(req, res) {
     req.logger.debug(`User ${req.user.username} (${req.user.role}) is requesting list of users`);
     const users = await prisma.user.findMany({
@@ -270,6 +310,8 @@ export async function listUsers(req, res) {
             role: true,
             root_path: true,
             permissions: true,
+            description: true,
+            disabledAt: true,
         }
     });
     return res.status(200).send({ data: users.map(withAccess) });

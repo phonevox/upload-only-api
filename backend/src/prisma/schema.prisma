@@ -23,6 +23,8 @@ model User {
   permissions Json? // lista de chaves; null = segue o preset do role (services/v1/permissions)
   root_path String? // DRIVE_ROOT_FOLDER + USER_ROOT_PATH + request.path = upload destination
   token     String  @unique
+  description String? // nota livre para o painel (nunca token: schemas/v1/no-secrets.js)
+  disabledAt  DateTime? // desativada: não entra no painel nem envia; reativar devolve o mesmo token
   preference UserPreference?
 }
 
