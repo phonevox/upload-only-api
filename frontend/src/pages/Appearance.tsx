@@ -152,7 +152,7 @@ export function AppearancePage() {
         </ul>
       </Card>
 
-      <Card title="cores (60-30-10)">
+      <Card title="cores">
         <div className="overflow-x-auto">
           <table className="zebra">
             <tbody>
