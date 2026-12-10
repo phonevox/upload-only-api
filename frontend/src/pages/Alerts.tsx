@@ -147,7 +147,10 @@ function AlertRule({ enabled, onToggle, before, after, value, onValue, min, max,
     <div>
       <div className="flex flex-wrap items-center gap-2 text-sm">
         <Checkbox checked={enabled} onChange={(e) => onToggle(e.target.checked)} label={before} aria-describedby={error ? `${id}-err` : undefined} />
-        <Input aria-label={`${before} (${after})`} aria-invalid={!!error} type="number" inputMode="numeric" min={min} max={max} value={value} onChange={(e) => onValue(e.target.value)} disabled={!enabled} className="w-20 disabled:opacity-50" />
+        {/* o Input base é w-full: a caixa de largura fixa segura o campo dentro da frase */}
+        <span className="w-20 shrink-0">
+          <Input aria-label={`${before} (${after})`} aria-invalid={!!error} type="number" inputMode="numeric" min={min} max={max} value={value} onChange={(e) => onValue(e.target.value)} disabled={!enabled} className="disabled:opacity-50" />
+        </span>
         <span className={enabled ? undefined : 'opacity-50'}>{after}</span>
         <Help text={help} />
       </div>
