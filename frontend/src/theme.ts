@@ -29,11 +29,11 @@ export const PRESETS: { id: string; name: string; base: Base }[] = [
   { id: 'ciano-rosa', name: 'algodão-doce', base: { ...BG, c30: '#f2a7c3', c10: '#8fd6dc' } },
   { id: 'por-do-sol', name: 'pôr do sol', base: { ...BG, c30: '#ff8f70', c10: '#ffd166' } },
   { id: 'oceano', name: 'oceano', base: { ...BG, c30: '#7fb8ff', c10: '#4fd1c5' } },
-  { id: 'floresta', name: 'floresta', base: { ...BG, c30: '#a3c98a', c10: '#e9c46a' } },
+  { id: 'floresta', name: 'floresta', base: { ...BG, c30: '#c5e3a5', c10: '#5fbf6a' } },
   { id: 'morango', name: 'morango', base: { ...BG, c30: '#ff8fab', c10: '#ff4d6d' } },
   { id: 'twilight', name: 'twilight', base: { ...BG, c30: '#c9a7ff', c10: '#ff9bd2' } },
   { id: 'dusk', name: 'dusk', base: { ...BG, c30: '#f4a261', c10: '#6d8bd8' } },
-  { id: 'aurora', name: 'aurora', base: { ...BG, c30: '#7af0c2', c10: '#9b7bff' } },
+  { id: 'aurora', name: 'aurora', base: { ...BG, c30: '#9b7bff', c10: '#7af0c2' } },
 ]
 
 export const DEFAULT_APPEARANCE: Appearance = { v: 1, mode: 'system', preset: 'uoe', base: PRESETS[0].base, font: 'jetbrains-mono' }
