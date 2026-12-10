@@ -1,3 +1,5 @@
+import { useEffect } from 'react'
+import { pageTitle } from './pageTitle'
 import { useAuth } from './auth'
 import { can, type Permission } from './permissions'
 import { href, useRoute } from './router'
@@ -28,6 +30,8 @@ export function App() {
   const { user, checking, logout } = useAuth()
   const { active, cycleMode } = useAppearance()
   const route = useRoute()
+  // título da aba: onde estou (antes dos returns: hook)
+  useEffect(() => { document.title = pageTitle(user ? route : null) }, [user, route])
 
   if (checking) return <main className="mx-auto max-w-5xl p-4"><Skeleton /></main>
   if (!user) return <LoginPage />
