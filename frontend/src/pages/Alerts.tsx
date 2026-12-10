@@ -3,7 +3,7 @@ import { api, ApiError, errorText, type AlertConfig } from '../api'
 import { useAuth } from '../auth'
 import { can } from '../permissions'
 import { useResource } from '../useResource'
-import { Alert, Button, Card, Checkbox, ErrorState, Field, Help, Input, PageHeader, Skeleton, UnsavedBar, useToast } from '../ui/ui'
+import { Alert, Button, Card, Checkbox, ErrorState, Field, Help, HoverTip, Input, PageHeader, Skeleton, UnsavedBar, useToast } from '../ui/ui'
 
 type Draft = { staleEnabled: boolean; multiIpEnabled: boolean; discordEnabled: boolean; webhookUrl: string; staleHours: string; ipWindowDays: string; sendTime: string }
 const toDraft = (c: AlertConfig): Draft => ({ staleEnabled: c.staleEnabled, multiIpEnabled: c.multiIpEnabled, discordEnabled: c.discordEnabled, webhookUrl: '', staleHours: String(c.staleHours), ipWindowDays: String(c.ipWindowDays), sendTime: c.sendTime })
@@ -108,9 +108,11 @@ function AlertsForm({ saved, onSaved }: { saved: AlertConfig; onSaved: (c: Alert
               )}
             </Field>
             {/* sem webhook (salvo ou digitado agora) não há para onde mandar: a opção fica travada */}
-            <div title={hasWebhook ? undefined : 'Configure o webhook acima primeiro.'}>
+            {/* balão do painel (não o nativo do navegador), seguindo o mouse */}
+            <HoverTip text={hasWebhook ? undefined : 'Configure o webhook acima primeiro.'}>
+            <div>
               <div className="flex flex-wrap items-center gap-2 text-sm">
-                <Checkbox checked={d.discordEnabled && hasWebhook} disabled={!hasWebhook} onChange={(e) => set('discordEnabled', e.target.checked)} label="Enviar resumo diário às" tip={hasWebhook ? undefined : 'Configure o webhook acima primeiro.'} />
+                <Checkbox checked={d.discordEnabled && hasWebhook} disabled={!hasWebhook} onChange={(e) => set('discordEnabled', e.target.checked)} label="Enviar resumo diário às" aria-description={hasWebhook ? undefined : 'Configure o webhook acima primeiro.'} />
                 <span className="w-32 shrink-0">
                   <Input aria-label="Horário do resumo diário" aria-invalid={!!errors.sendTime} type="time" value={d.sendTime} onChange={(e) => set('sendTime', e.target.value)} disabled={!d.discordEnabled || !hasWebhook} className="disabled:opacity-50" />
                 </span>
@@ -118,6 +120,7 @@ function AlertsForm({ saved, onSaved }: { saved: AlertConfig; onSaved: (c: Alert
               </div>
               {errors.sendTime && <p className="mt-1 text-sm text-danger">{errors.sendTime}</p>}
             </div>
+            </HoverTip>
             <div>
               <div className="flex flex-wrap gap-2">
                 <Button onClick={() => void test('ping')} pending={testing} disabled={!saved.webhookSet || dirty}>Enviar teste</Button>
