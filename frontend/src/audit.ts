@@ -3,7 +3,7 @@ const LABELS: Record<string, string> = {
   'user.create': 'criou conta',
   'user.update': 'editou conta',
   'user.delete': 'apagou conta',
-  'auth.login': 'entrou no painel',
+  'auth.login': 'login',
   'service.create': 'criou central',
   'service.update': 'editou central',
   'service.token': 'gerou token novo',
@@ -13,8 +13,8 @@ const LABELS: Record<string, string> = {
   'retention.update': 'mudou a retenção',
   'rotator.request': 'pediu execução',
   'rotator.run': 'execução do rotator',
-  upload: 'enviou arquivo',
-  'auth.logout': 'saiu do painel',
+  upload: 'upload',
+  'auth.logout': 'logout',
   'auth.session_expired': 'sessão expirou',
 }
 
