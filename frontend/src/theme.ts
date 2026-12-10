@@ -20,6 +20,7 @@ export interface Appearance {
 }
 
 const BG = { bgDark: '#121314', bgLight: '#f3f1ec' }
+// fundo tingido só nos presets com tema natural; o resto usa o neutro (BG)
 // o id fica igual para sempre (é o que vai salvo na preferência de cada um); o nome pode mudar
 export const PRESETS: { id: string; name: string; base: Base }[] = [
   { id: 'uoe', name: 'uoe', base: { ...BG, c30: '#ff70fa', c10: '#1954b3' } },
@@ -28,11 +29,11 @@ export const PRESETS: { id: string; name: string; base: Base }[] = [
   { id: 'ambar-ciano', name: 'fósforo', base: { ...BG, c30: '#6fe3d6', c10: '#ffbf3c' } },
   { id: 'ciano-rosa', name: 'algodão-doce', base: { ...BG, c30: '#f2a7c3', c10: '#8fd6dc' } },
   { id: 'por-do-sol', name: 'pôr do sol', base: { ...BG, c30: '#ff8f70', c10: '#ffd166' } },
-  { id: 'oceano', name: 'oceano', base: { ...BG, c30: '#7fb8ff', c10: '#4fd1c5' } },
-  { id: 'floresta', name: 'floresta', base: { ...BG, c30: '#c5e3a5', c10: '#5fbf6a' } },
+  { id: 'oceano', name: 'oceano', base: { bgDark: '#0f1720', bgLight: '#edf3f7', c30: '#7fb8ff', c10: '#4fd1c5' } },
+  { id: 'floresta', name: 'floresta', base: { bgDark: '#111a14', bgLight: '#eef3ec', c30: '#c5e3a5', c10: '#5fbf6a' } },
   { id: 'morango', name: 'morango', base: { ...BG, c30: '#ff8fab', c10: '#ff4d6d' } },
-  { id: 'twilight', name: 'twilight', base: { ...BG, c30: '#c9a7ff', c10: '#ff9bd2' } },
-  { id: 'dusk', name: 'dusk', base: { ...BG, c30: '#f4a261', c10: '#6d8bd8' } },
+  { id: 'twilight', name: 'twilight', base: { bgDark: '#16142a', bgLight: '#f1eef8', c30: '#ff9e7a', c10: '#a78bfa' } },
+  { id: 'dusk', name: 'dusk', base: { bgDark: '#1c1716', bgLight: '#f6efe8', c30: '#f4a261', c10: '#6d8bd8' } },
   { id: 'aurora', name: 'aurora', base: { ...BG, c30: '#9b7bff', c10: '#7af0c2' } },
 ]
 
