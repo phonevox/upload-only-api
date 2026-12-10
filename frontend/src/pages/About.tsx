@@ -105,7 +105,7 @@ export function AboutPage() {
       </div>
 
       <footer className="pb-6 text-center text-xs text-muted">
-        <p>rosa por susie oviatt</p>
+        <p>rosa por <a className="link" href="https://www.asciiart.eu/art/ea502c33c41faf92" target="_blank" rel="noopener">susie oviatt</a></p>
       </footer>
     </section>
   )
