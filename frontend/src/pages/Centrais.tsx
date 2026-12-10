@@ -4,9 +4,10 @@ import { can } from '../permissions'
 import { api, ApiError, errorText, type ServiceAccount } from '../api'
 import { formatDateTime, formatRelative } from '../format'
 import { conventionRootPath } from '../rootPath'
+import { hasSecret, NO_SECRET_MESSAGE } from '../secrets'
 import { useResource } from '../useResource'
 import { IconPlus } from '../ui/icons'
-import { Badge, Button, ConfirmDialog, Dialog, Empty, ErrorState, Field, Input, PageHeader, PullToRefresh, RefreshButton, RowMenu, Skeleton, useToast, SearchInput } from '../ui/ui'
+import { Badge, Button, ConfirmDialog, Dialog, Empty, ErrorState, Field, Input, PageHeader, PullToRefresh, RefreshButton, RowMenu, Skeleton, useToast, SearchInput, Clip } from '../ui/ui'
 
 type Issued = { account: ServiceAccount; token: string }
 type Confirm = { kind: 'token' | 'revoke' | 'delete'; account: ServiceAccount }
@@ -86,12 +87,13 @@ export function CentraisPage() {
             <tbody>
               {rows.map((a) => (
                 <tr key={a.id}>
-                  <td className="whitespace-nowrap">
-                    <b>{labelOf(a)}</b> {a.revokedAt && <Badge tone="danger">revogada</Badge>}
-                    {a.displayName && <span className="block font-mono text-xs text-muted">{a.name}</span>}
-                    {a.description && <span className="block text-xs text-muted">{a.description}</span>}
+                  {/* textos longos cortam com "…" e abrem num balão: a tabela não estica para os lados */}
+                  <td className="max-w-72">
+                    <span className="flex items-center gap-2 whitespace-nowrap"><Clip text={labelOf(a)} className="font-bold" /> {a.revokedAt && <Badge tone="danger">revogada</Badge>}</span>
+                    {a.displayName && <Clip text={a.name} className="font-mono text-xs text-muted" />}
+                    {a.description && <Clip text={a.description} className="text-xs text-muted" />}
                   </td>
-                  <td className="font-mono text-muted">{a.root_path}</td>
+                  <td className="max-w-56 font-mono text-muted"><Clip text={a.root_path} /></td>
                   <td className="font-mono whitespace-nowrap text-muted">uoe_svc_{a.tokenPrefix}…</td>
                   <td className="whitespace-nowrap" title={a.lastUsedAt ? formatDateTime(a.lastUsedAt) : undefined}>
                     {a.lastUsedAt ? formatRelative(a.lastUsedAt) : <span className="text-muted">nunca</span>}
@@ -185,6 +187,8 @@ function AccountForm({ account, onClose, onSaved }: { account: ServiceAccount | 
 
   async function submit(e: FormEvent) {
     e.preventDefault()
+    const leaked = Object.fromEntries((['description', 'displayName'] as const).filter((k) => hasSecret(k === 'description' ? description : displayName)).map((k) => [k, NO_SECRET_MESSAGE]))
+    if (Object.keys(leaked).length) { setErrors(leaked); return }
     setPending(true)
     setErrors({})
     setFormError(null)

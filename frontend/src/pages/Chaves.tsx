@@ -4,8 +4,9 @@ import { can } from '../permissions'
 import { api, ApiError, errorText, type ProvisioningKey } from '../api'
 import { formatDateTime, formatRelative } from '../format'
 import { useResource } from '../useResource'
+import { hasSecret, NO_SECRET_MESSAGE } from '../secrets'
 import { IconPlus } from '../ui/icons'
-import { Badge, Button, ConfirmDialog, Dialog, Empty, ErrorState, Field, Input, PageHeader, PullToRefresh, RefreshButton, RowMenu, Skeleton, useToast } from '../ui/ui'
+import { Badge, Button, ConfirmDialog, Dialog, Empty, ErrorState, Field, Input, PageHeader, PullToRefresh, RefreshButton, RowMenu, Skeleton, useToast, Clip } from '../ui/ui'
 
 type Issued = { key: ProvisioningKey; token: string }
 type Confirm = { kind: 'revoke' | 'delete'; key: ProvisioningKey }
@@ -65,9 +66,9 @@ export function ChavesPage() {
             <tbody>
               {rows.map((k) => (
                 <tr key={k.id}>
-                  <td className="whitespace-nowrap">
-                    <b>{k.name}</b> {k.revokedAt && <Badge tone="danger">revogada</Badge>}
-                    {k.description && <span className="block text-xs text-muted">{k.description}</span>}
+                  <td className="max-w-72">
+                    <span className="flex items-center gap-2 whitespace-nowrap"><Clip text={k.name} className="font-bold" /> {k.revokedAt && <Badge tone="danger">revogada</Badge>}</span>
+                    {k.description && <Clip text={k.description} className="text-xs text-muted" />}
                   </td>
                   <td className="font-mono whitespace-nowrap text-muted">uoe_prv_{k.tokenPrefix}…</td>
                   <td className="whitespace-nowrap text-muted" title={formatDateTime(k.createdAt)}>{k.createdBy}</td>
@@ -147,6 +148,7 @@ function KeyForm({ keyToEdit, onClose, onSaved }: { keyToEdit: ProvisioningKey |
     e.preventDefault()
     const errs: Record<string, string> = {}
     if (!/^[a-z0-9][a-z0-9-]{1,63}$/.test(name)) errs.name = 'Use letras minúsculas, números e -, com pelo menos 2 caracteres.'
+    if (hasSecret(description)) errs.description = NO_SECRET_MESSAGE
     setErrors(errs)
     if (Object.keys(errs).length) return
     setPending(true)
