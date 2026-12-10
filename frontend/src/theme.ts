@@ -36,7 +36,7 @@ export const PRESETS: { id: string; name: string; base: Base }[] = [
   { id: 'dusk', name: 'dusk', base: { bgDark: '#1c1716', bgLight: '#f6efe8', c30: '#f4a261', c10: '#6d8bd8' } },
   { id: 'aurora', name: 'aurora', base: { ...BG, c30: '#9b7bff', c10: '#7af0c2' } },
   // preto profundo (quase vantablack) e vermelho para todo lado
-  { id: 'leonardo', name: 'leonardo', base: { bgDark: '#030303', bgLight: '#f7eeee', c30: '#ff5a5f', c10: '#e0101e' } },
+  { id: 'leonardo', name: 'leonardo', base: { bgDark: '#030303', bgLight: '#f7eeee', c30: '#8b0000', c10: '#e0101e' } },
 ]
 
 export const DEFAULT_APPEARANCE: Appearance = { v: 1, mode: 'system', preset: 'uoe', base: PRESETS[0].base, font: 'jetbrains-mono' }
