@@ -1,7 +1,7 @@
 import { prisma } from '../prisma/client.js'
 import { logging } from '../utils/logging/index.js'
 import { verifyToken } from '../utils/jwt/index.js'
-import { hashServiceToken, isServiceToken, SERVICE_TOKEN_PREFIX } from '../services/v1/service-accounts/token.js'
+import { hashServiceToken, isProvisioningToken, isServiceToken, SERVICE_TOKEN_PREFIX } from '../services/v1/service-accounts/token.js'
 import { audit } from '../services/v1/audit/index.js'
 import { effectivePermissions } from '../services/v1/permissions/index.js'
 import { isSessionToken, resolveSession } from '../services/v1/sessions/index.js'
@@ -98,6 +98,25 @@ export async function requireUploader(req, reply) {
         return reply.code(401).send({ message: 'Invalid token' })
     }
     req.user = { kind: 'service', id: account.id, username: `svc:${account.name}`, role: null, email: null, root_path: account.root_path }
+}
+
+/**
+ * Chave de provisionamento (uoe_prv_...): só para POST /v1/provision/centrals.
+ * Qualquer outra credencial é recusada aqui, e a chave é recusada em todas as outras rotas
+ * (não é JWT nem sessão, então requireAuth/requireUploader não a aceitam).
+ */
+export async function requireProvisioner(req, reply) {
+    const authHeader = req.headers['authorization']
+    const bearer = authHeader?.startsWith('Bearer ') ? authHeader.slice(7) : null
+    const key = isProvisioningToken(bearer)
+        ? await prisma.provisioningKey.findUnique({ where: { tokenHash: hashServiceToken(bearer) } })
+        : null
+    if (!key || key.revokedAt) {
+        audit({ actorType: 'service', actor: null, action: 'service.create', ok: false, ip: req.ip ?? null,
+            details: key ? { reason: 'revoked', key: key.name } : { reason: bearer ? 'invalid_token' : 'no_token' } })
+        return reply.code(401).send({ message: 'Invalid token' })
+    }
+    req.user = { kind: 'provisioner', id: key.id, username: `prv:${key.name}`, role: null, email: null, root_path: null }
 }
 
 /** Exige uma permissão (services/v1/permissions). Use depois de requireAuth. */
