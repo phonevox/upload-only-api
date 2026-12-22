@@ -1,12 +1,18 @@
-import { useState, type FormEvent } from 'react'
+import { useEffect, useState, type FormEvent } from 'react'
 import { useAuth } from '../auth'
-import { ApiError, errorText } from '../api'
+import { api, ApiError, errorText } from '../api'
 import { Button, Field, Input } from '../ui/ui'
 
 export function LoginPage() {
-  const { login } = useAuth()
+  const { login, aegisError } = useAuth()
   const [pending, setPending] = useState(false)
-  const [error, setError] = useState<string | null>(null)
+  const [error, setError] = useState<string | null>(aegisError)
+  // o botão do Aegis só aparece com AEGIS_ENABLED no servidor
+  const [aegis, setAegis] = useState(false)
+  const [leaving, setLeaving] = useState(false)
+  useEffect(() => {
+    api<{ enabled: boolean }>('/v1/panel/aegis').then((r) => setAegis(r.enabled === true), () => setAegis(false))
+  }, [])
 
   async function submit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault()
@@ -30,6 +36,14 @@ export function LoginPage() {
           <h1 className="border-b border-line pb-2 text-[34px] leading-none font-bold">uoe<span className="text-link">/</span>painel</h1>
           <p className="mt-2 text-xs text-muted">backups das centrais, guardados no drive e rotacionados</p>
         </div>
+        {aegis && (
+          <>
+            <Button variant="primary" pending={leaving} onClick={() => (setLeaving(true), window.location.assign('/v1/panel/aegis/start'))}>
+              [entrar com aegis]
+            </Button>
+            <p className="text-center text-xs text-muted">ou com usuário e senha</p>
+          </>
+        )}
         <form onSubmit={submit} className="flex flex-col gap-4">
           <Field label="Usuário">
             {({ id }) => <Input id={id} name="username" autoComplete="username" autoCapitalize="none" spellCheck={false} required autoFocus />}
@@ -38,7 +52,7 @@ export function LoginPage() {
             {({ id }) => <Input id={id} name="password" type="password" autoComplete="current-password" required />}
           </Field>
           {error && <p role="alert" className="text-sm text-danger">{error}</p>}
-          <Button type="submit" variant="primary" pending={pending}>[entrar]</Button>
+          <Button type="submit" variant={aegis ? 'secondary' : 'primary'} pending={pending}>[entrar]</Button>
         </form>
       </div>
     </main>

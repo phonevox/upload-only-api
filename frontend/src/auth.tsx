@@ -2,8 +2,36 @@ import { createContext, useCallback, useContext, useEffect, useState, type React
 import { api, getToken, setToken, UNAUTHORIZED_EVENT, type User } from './api'
 import { useToast } from './ui/ui'
 
+/** Por que a volta do Aegis não entrou (vem do servidor no fragmento: só valores conhecidos). */
+export const AEGIS_ERRORS: Record<string, string> = {
+  no_account: 'Sua conta do Aegis ainda não tem usuário no UOE. Peça para um administrador criar.',
+  no_access: 'Sua conta do Aegis não tem acesso ao painel do UOE.',
+  disabled: 'Esta conta está desativada.',
+  unverified: 'Confirme seu e-mail no Aegis antes de entrar pela primeira vez.',
+  state: 'A entrada pelo Aegis expirou. Tente de novo.',
+  denied: 'A entrada pelo Aegis foi cancelada.',
+}
+const SESSION = /^uoe_ses_[A-Za-z0-9_-]{43}$/
+
+/**
+ * A volta do login pelo Aegis: /#aegis_session=... (guarda a sessão) ou /#aegis_error=... (o motivo).
+ * Lê uma vez e limpa o endereço, para a sessão não ficar no histórico.
+ */
+function takeAegisReturn(): string | null {
+  const h = new URLSearchParams(window.location.hash.slice(1))
+  const session = h.get('aegis_session')
+  const error = h.get('aegis_error')
+  if (session === null && error === null) return null
+  window.history.replaceState(null, '', window.location.pathname + window.location.search)
+  if (session !== null && SESSION.test(session)) setToken(session)
+  if (error === null) return null
+  return AEGIS_ERRORS[error] ?? 'Não deu para entrar pelo Aegis. Tente de novo.'
+}
+
 type Auth = {
   user: User | null
+  /** a volta do Aegis recusou a entrada: o motivo, para a tela de login */
+  aegisError: string | null
   checking: boolean
   login: (username: string, password: string) => Promise<void>
   logout: () => void
@@ -13,6 +41,8 @@ export const useAuth = () => useContext(AuthCtx)
 
 export function AuthProvider({ children }: { children: ReactNode }) {
   const [user, setUser] = useState<User | null>(null)
+  // antes do checking: a sessão que voltou do Aegis já conta como salva
+  const [aegisError] = useState(takeAegisReturn)
   const [checking, setChecking] = useState(!!getToken())
 
   const toast = useToast()
@@ -58,7 +88,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     }
   }, [])
 
-  return <AuthCtx.Provider value={{ user, checking, login, logout }}>{children}</AuthCtx.Provider>
+  return <AuthCtx.Provider value={{ user, aegisError, checking, login, logout }}>{children}</AuthCtx.Provider>
 }
 
 

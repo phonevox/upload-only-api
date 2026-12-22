@@ -25,6 +25,7 @@ model User {
   token     String  @unique
   description String? // nota livre para o painel (nunca token: schemas/v1/no-secrets.js)
   disabledAt  DateTime? // desativada: não entra no painel nem envia; reativar devolve o mesmo token
+  aegisSub    String?   @unique // sub do Aegis: liga a conta ao login pelo Aegis (gravado na primeira entrada)
   preference UserPreference?
 }
 
@@ -66,6 +67,8 @@ model PanelSession {
   userId     Int
   createdAt  DateTime @default(now())
   lastSeenAt DateTime
+  permissions Json?   // entrou pelo Aegis: as permissões do token; null = as da conta
+  aegisOrgId  String?  // entrou pelo Aegis: a organização do token (o webhook org.updated fecha por ela)
 
   @@index([userId])
 }
