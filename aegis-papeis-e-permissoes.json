@@ -1,0 +1,56 @@
+{
+  "format": "aegis.app-access",
+  "version": 1,
+  "permissions": [
+    "files:download",
+    "files:upload",
+    "panel:audit",
+    "panel:configure",
+    "panel:operate",
+    "panel:view",
+    "users:create",
+    "users:delete",
+    "users:edit",
+    "users:list"
+  ],
+  "roles": [
+    {
+      "name": "admin",
+      "delegable": false,
+      "permissions": [
+        "files:upload",
+        "panel:audit",
+        "panel:configure",
+        "panel:operate",
+        "panel:view",
+        "users:create",
+        "users:delete",
+        "users:edit",
+        "users:list"
+      ]
+    },
+    {
+      "name": "superadmin",
+      "delegable": false,
+      "permissions": [
+        "files:download",
+        "files:upload",
+        "panel:audit",
+        "panel:configure",
+        "panel:operate",
+        "panel:view",
+        "users:create",
+        "users:delete",
+        "users:edit",
+        "users:list"
+      ]
+    },
+    {
+      "name": "user",
+      "delegable": false,
+      "permissions": [
+        "files:upload"
+      ]
+    }
+  ]
+}
