@@ -13,14 +13,17 @@ const hash = (token) => crypto.createHash('sha256').update(token).digest('hex');
 export const isSessionToken = (bearer) =>
   typeof bearer === 'string' && bearer.startsWith(SESSION_PREFIX) && BODY.test(bearer.slice(SESSION_PREFIX.length));
 
-export async function createSession(userId, now = new Date()) {
+/** `aegis`: entrou pelo Aegis ({ permissions, orgId }); as permissões do token valem no lugar das da conta. */
+export async function createSession(userId, now = new Date(), aegis = null) {
   const token = SESSION_PREFIX + crypto.randomBytes(32).toString('base64url');
-  await prisma.panelSession.create({ data: { tokenHash: hash(token), userId, createdAt: now, lastSeenAt: now } });
+  const extra = aegis ? { permissions: aegis.permissions, aegisOrgId: aegis.orgId } : {};
+  await prisma.panelSession.create({ data: { tokenHash: hash(token), userId, createdAt: now, lastSeenAt: now, ...extra } });
   return { token };
 }
 
 /**
- * { status: 'ok', userId } | { status: 'expired', userId } | { status: 'unknown' }.
+ * { status: 'ok', userId, permissions } | { status: 'expired', userId } | { status: 'unknown' }.
+ * `permissions`: as do Aegis, ou null (valem as da conta).
  * Expirada é apagada na hora; válida tem o último uso renovado.
  */
 export async function resolveSession(token, now = new Date()) {
@@ -34,10 +37,16 @@ export async function resolveSession(token, now = new Date()) {
     return { status: 'expired', userId: s.userId, reason: tooOld ? 'max_age' : 'idle' };
   }
   if (now - new Date(s.lastSeenAt) > TOUCH_MS) await prisma.panelSession.update({ where: { id: s.id }, data: { lastSeenAt: now } });
-  return { status: 'ok', userId: s.userId };
+  return { status: 'ok', userId: s.userId, permissions: s.permissions ?? null };
 }
 
 export async function endSession(token) {
   if (!isSessionToken(token)) return;
   await prisma.panelSession.deleteMany({ where: { tokenHash: hash(token) } });
+}
+
+/** Fecha as sessões que entraram pelo Aegis e batem com o filtro (webhooks do Aegis). Devolve quantas. */
+export async function endAegisSessions(where) {
+  const { count } = await prisma.panelSession.deleteMany({ where: { ...where, aegisOrgId: { not: null } } }); // toda sessão do Aegis tem a organização
+  return count;
 }

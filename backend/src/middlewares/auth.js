@@ -6,15 +6,19 @@ import { audit } from '../services/v1/audit/index.js'
 import { effectivePermissions } from '../services/v1/permissions/index.js'
 import { isSessionToken, resolveSession } from '../services/v1/sessions/index.js'
 
-/** Pessoa como as rotas a veem. Permissões lidas do banco a cada requisição: mudança vale na hora. */
-const personOf = (user) => ({
+/**
+ * Pessoa como as rotas a veem. Permissões lidas do banco a cada requisição: mudança vale na hora.
+ * `fromAegis`: a sessão entrou pelo Aegis e vale com as permissões do token (o Aegis decide).
+ */
+const personOf = (user, fromAegis = null) => ({
     kind: 'user',
     id: user.id,
     username: user.username,
     role: user.role,
     email: user.email,
     root_path: user.root_path,
-    permissions: effectivePermissions(user),
+    permissions: fromAegis ?? effectivePermissions(user),
+    via: fromAegis ? 'aegis' : 'password',
     storedPermissions: user.permissions ?? null,
 })
 
@@ -41,7 +45,7 @@ export async function requireAuth(req, reply) {
             }
             return reply.code(401).send({ message: 'Session expired', code: 'session_expired' })
         }
-        req.user = personOf(user)
+        req.user = personOf(user, s.permissions)
         return
     }
 

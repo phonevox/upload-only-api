@@ -28,6 +28,21 @@ Painel e API em `http://localhost:8080`. O nginx do painel repassa `/v1` para a 
 > [!NOTE]
 > `POST /v1/upload` e `POST /v1/provision/centrals` ficam abertos para qualquer IP. O resto segue `PANEL_ALLOWED_IPS`.
 
+### `[aegis]`
+
+Login do painel pelo Aegis, desligado por padrão. Para ligar, no Aegis:
+
+1. Crie o aplicativo (confidencial) com o slug `uoe` e a URI de volta `https://<painel>/v1/panel/aegis/callback`.
+2. Crie as permissões com os nomes do UOE, trocando `.` por `:` (`panel:view`, `users:edit`...). `upload` e `download` ficam em `files`.
+3. Monte os papéis, libere o aplicativo para a organização e dê acesso às pessoas.
+4. Opcional: cadastre o webhook `https://<painel>/v1/aegis/webhook` para fechar sessões na hora.
+
+Depois preencha os `AEGIS_*` do `backend/.env.example` e suba com `AEGIS_ENABLED=true`.
+
+> [!NOTE]
+> A conta do UOE precisa existir com o mesmo e-mail, confirmado no Aegis. Na primeira entrada ela fica ligada ao Aegis.
+> Quem entra pelo Aegis usa as permissões do token, não as da conta. Usuário e senha continuam valendo.
+
 ### `[escalar]`
 
 | Onde | Como |
