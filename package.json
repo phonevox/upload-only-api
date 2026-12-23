@@ -1,5 +1,6 @@
 {
   "name": "upload-only-api",
+  "version": "0.0.0",
   "private": true,
   "scripts": {
     "dev": "concurrently -k -n api,painel -c blue,green \"pnpm -C backend dev\" \"pnpm -C frontend dev\"",

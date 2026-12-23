@@ -1,0 +1,17 @@
+# Abre e atualiza o PR de release a cada push na main. Mergear esse PR cria a tag e a release.
+name: release-please
+
+on:
+  push:
+    branches: [main]
+
+permissions:
+  contents: write
+  issues: write # labels do PR de release
+  pull-requests: write
+
+jobs:
+  release-please:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: googleapis/release-please-action@v5

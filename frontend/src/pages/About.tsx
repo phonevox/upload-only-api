@@ -1,3 +1,5 @@
+import { version } from '../../package.json'
+
 // rosa de Susie Oviatt (via asciiart.eu); a arte fica intacta, a cor vem da regra abaixo
 const ROSE = `                   .,,.
             .,v%;mmmmmmmm;%%vv,.
@@ -106,6 +108,7 @@ export function AboutPage() {
 
       <footer className="pb-6 text-center text-xs text-muted">
         <p>rosa por <a className="link" href="https://www.asciiart.eu/art/ea502c33c41faf92" target="_blank" rel="noopener">susie oviatt</a></p>
+        <p>v{version}</p>
       </footer>
     </section>
   )
