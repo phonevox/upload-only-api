@@ -1,0 +1,83 @@
+# Dokploy: Postgres + backend (API + 1 worker) + painel, com os serviços prefixados com "uoe-"
+# para não bater com os "db", "backend" etc. de outros projetos no mesmo servidor.
+#
+#   Compose Path  ./docker-compose.dokploy.yml
+#   Domínio       serviço uoe-frontend, porta 80 (nenhuma porta é publicada no host)
+#   Environment   variáveis do backend/.env.example, mais POSTGRES_PASSWORD e PANEL_ALLOWED_IPS
+#
+# Fora do Dokploy, use o docker-compose.yml.
+
+x-backend: &backend
+  build: ./backend
+  restart: unless-stopped
+  env_file:
+    - path: ./.env # é onde o Dokploy grava a aba Environment
+      required: false
+
+services:
+  uoe-db:
+    image: postgres:17-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: upload
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-upload}
+      POSTGRES_DB: upload
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U upload -d upload"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+  uoe-backend:
+    <<: *backend
+    environment:
+      APP_MODE: all
+      FASTIFY_PORT: 3000
+      # IP real do cliente na auditoria: confia no X-Forwarded-For do nginx do painel (rede privada)
+      TRUST_PROXY: ${TRUST_PROXY:-uniquelocal}
+      DATABASE_URL: postgresql://upload:${POSTGRES_PASSWORD:-upload}@uoe-db:5432/upload
+    # volume nomeado: o Dokploy baixa o repositório de novo a cada deploy
+    volumes:
+      - logs:/app/logs
+    # não aponte domínio para cá: a API entra pelo uoe-frontend, que aplica o PANEL_ALLOWED_IPS
+    depends_on:
+      uoe-db:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://127.0.0.1:3000/health >/dev/null || exit 1"]
+      interval: 10s
+      timeout: 5s
+      start_period: 40s
+      retries: 5
+
+  # workers extras (só com --profile scale). O uoe-backend já roda um worker.
+  uoe-worker:
+    <<: *backend
+    profiles: [scale]
+    environment:
+      APP_MODE: worker
+      DATABASE_URL: postgresql://upload:${POSTGRES_PASSWORD:-upload}@uoe-db:5432/upload
+    depends_on:
+      uoe-backend:
+        condition: service_healthy # o backend cria as tabelas antes
+
+  uoe-frontend:
+    build: ./frontend
+    restart: unless-stopped
+    environment:
+      API_UPSTREAM: http://uoe-backend:3000
+      # IPs/CIDRs que podem abrir o painel e a API (espaço ou vírgula). Vazio: aberto para todos.
+      PANEL_ALLOWED_IPS: ${PANEL_ALLOWED_IPS:-}
+      # de quem aceitar o X-Forwarded-For (padrão: redes privadas, onde fica o Traefik)
+      TRUSTED_PROXIES: ${TRUSTED_PROXIES:-10.0.0.0/8 172.16.0.0/12 192.168.0.0/16}
+    expose:
+      - "80"
+    depends_on:
+      - uoe-backend
+
+volumes:
+  # não renomeie: é o mesmo nome do docker-compose.yml, para reaproveitar o banco que já existe
+  pgdata:
+  logs:
