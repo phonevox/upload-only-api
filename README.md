@@ -43,6 +43,11 @@ Depois preencha os `AEGIS_*` do `backend/.env.example` e suba com `AEGIS_ENABLED
 > A conta do UOE precisa existir com o mesmo e-mail, confirmado no Aegis. Na primeira entrada ela fica ligada ao Aegis.
 > Quem entra pelo Aegis usa as permissões do token, não as da conta. Usuário e senha continuam valendo.
 
+### `[versão]`
+
+A cada push na `main`, o release-please abre ou atualiza um PR de release, com a versão e o `CHANGELOG.md`. Mergear esse PR cria a tag e a release.
+`fix:` sobe o patch, `feat:` sobe o minor e `feat!:` sobe o major. A versão aparece na página "sobre" do painel e no `/health`.
+
 ### `[escalar]`
 
 | Onde | Como |
