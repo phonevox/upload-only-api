@@ -7,11 +7,19 @@ import { PERMISSIONS, withDependencies } from '../permissions/index.js';
 
 const REQUIRED = ['AEGIS_ISSUER', 'AEGIS_CLIENT_ID', 'AEGIS_CLIENT_SECRET', 'AEGIS_REDIRECT_URI'];
 
+/** AEGIS_ONLY=true: só o Aegis abre o painel; o login por usuário e senha fica desligado. */
+export const aegisOnly = (env = process.env) => env.AEGIS_ONLY === 'true';
+
 /** A config do Aegis, ou null quando desligado. Ligado e incompleto: lança (o boot para e diz o que falta). */
 export function aegisConfig(env = process.env) {
-  if (env.AEGIS_ENABLED !== 'true') return null;
-  const missing = REQUIRED.filter((k) => !env[k]);
-  if (missing.length) throw new Error(`AEGIS_ENABLED=true, mas falta: ${missing.join(', ')}`);
+  const only = aegisOnly(env);
+  if (env.AEGIS_ENABLED !== 'true') {
+    if (only) throw new Error('AEGIS_ONLY=true precisa de AEGIS_ENABLED=true');
+    return null;
+  }
+  // só Aegis: sem o webhook, quem perde o acesso no Aegis continuaria dentro até a sessão expirar
+  const missing = [...REQUIRED, ...(only ? ['AEGIS_WEBHOOK_SECRET'] : [])].filter((k) => !env[k]);
+  if (missing.length) throw new Error(`${only ? 'AEGIS_ONLY' : 'AEGIS_ENABLED'}=true, mas falta: ${missing.join(', ')}`);
   return {
     issuer: env.AEGIS_ISSUER.replace(/\/$/, ''),
     clientId: env.AEGIS_CLIENT_ID,
@@ -20,6 +28,7 @@ export function aegisConfig(env = process.env) {
     // o slug do aplicativo no Aegis: as permissões chegam como <slug>:<recurso>:<ação>
     slug: env.AEGIS_APP_SLUG || 'uoe',
     webhookSecret: env.AEGIS_WEBHOOK_SECRET || null,
+    only,
   };
 }
 

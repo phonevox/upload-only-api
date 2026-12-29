@@ -8,6 +8,7 @@ export const AEGIS_ERRORS: Record<string, string> = {
   no_access: 'Sua conta do Aegis não tem acesso ao painel do UOE.',
   disabled: 'Esta conta está desativada.',
   unverified: 'Confirme seu e-mail no Aegis antes de entrar pela primeira vez.',
+  email_in_use: 'Outra conta do UOE já usa este e-mail. Fale com um administrador.',
   state: 'A entrada pelo Aegis expirou. Tente de novo.',
   denied: 'A entrada pelo Aegis foi cancelada.',
 }

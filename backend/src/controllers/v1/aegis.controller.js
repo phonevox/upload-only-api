@@ -1,3 +1,4 @@
+import crypto from 'node:crypto';
 import { prisma } from '../../prisma/client.js';
 import { logging } from '../../utils/logging/index.js';
 import { audit } from '../../services/v1/audit/index.js';
@@ -25,9 +26,10 @@ function cookieValue(req) {
 /** O painel, depois da volta: a sessão ou o motivo vão no fragmento (não chega a logs nem ao servidor). */
 const panelUrl = (cfg, hash) => new URL(`/#${new URLSearchParams(hash)}`, cfg.redirectUri).toString();
 
-/** Para o painel saber se mostra "Entrar com Aegis". */
+/** Para o painel saber como se entra: com senha, com os dois ou só com o Aegis. */
 export async function aegisInfo(req, res) {
-  return res.send({ enabled: !!aegisConfig() });
+  const cfg = aegisConfig();
+  return res.send({ enabled: !!cfg, only: !!cfg?.only });
 }
 
 export async function aegisStart(req, res) {
@@ -35,6 +37,19 @@ export async function aegisStart(req, res) {
   if (!cfg) return res.status(404).send({ error: 'O login pelo Aegis está desligado.' });
   const { url, state } = await startLogin(cfg);
   return res.header('set-cookie', stateCookie(cfg, state, 600)).redirect(url);
+}
+
+/** Só Aegis: quem entra pela primeira vez ganha a conta aqui. Ela não vale nada sem o Aegis: sem senha, token ou permissão. */
+async function createAccount(r) {
+  if (!r.email || !r.emailVerified) throw new AegisError('unverified');
+  try {
+    return await prisma.user.create({
+      data: { username: r.email, email: r.email, role: 'user', permissions: [], password: '!', token: crypto.randomUUID(), aegisSub: r.sub },
+    });
+  } catch (err) {
+    if (err?.code === 'P2002') throw new AegisError('email_in_use', r.email);
+    throw err;
+  }
 }
 
 /** A conta do UOE desta pessoa: pelo sub; na primeira vez, pelo e-mail confirmado no Aegis (e grava o sub). */
@@ -55,10 +70,10 @@ export async function aegisCallback(req, res) {
   const q = req.query ?? {};
   try {
     const r = await finishLogin(cfg, { code: q.code, state: q.state, iss: q.iss, cookieState: cookieValue(req) });
-    const user = await accountOf(r);
+    if (!r.permissions.includes('panel.view')) throw new AegisError('no_access', r.email ?? r.sub);
+    const user = (await accountOf(r)) ?? (cfg.only ? await createAccount(r) : null);
     if (!user) throw new AegisError('no_account', r.email ?? r.sub);
     if (user.disabledAt) throw new AegisError('disabled', user.username);
-    if (!r.permissions.includes('panel.view')) throw new AegisError('no_access', user.username);
     const { token } = await createSession(user.id, new Date(), { permissions: r.permissions, orgId: r.orgId });
     auditReq(req, 'auth.login', { actor: user.username, details: { panel: true, aegis: true } });
     return res.redirect(panelUrl(cfg, { aegis_session: token }));

@@ -71,7 +71,10 @@ export const errorText = (err: unknown) => (err instanceof Error ? err.message :
 // ---- Tipos das respostas do backend ----
 
 export type Role = 'user' | 'admin' | 'superadmin'
-export interface User { id: number; username: string; email: string | null; role: Role; root_path: string | null; appearance?: unknown; permissions: string[]; custom: boolean; description?: string | null; disabledAt?: string | null }
+export interface User { id: number; username: string; email: string | null; role: Role; root_path: string | null; appearance?: unknown; permissions: string[]; custom: boolean; description?: string | null; disabledAt?: string | null; aegis?: boolean }
+
+/** Como se entra no painel (GET /v1/panel/aegis). only: só pelo Aegis, sem usuário e senha. */
+export interface LoginModes { enabled: boolean; only: boolean }
 
 export interface RotatorConfig {
   schedulerEnabled: boolean
