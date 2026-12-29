@@ -33,15 +33,23 @@ Painel e API em `http://localhost:8080`. O nginx do painel repassa `/v1` para a 
 Login do painel pelo Aegis, desligado por padrão. Para ligar, no Aegis:
 
 1. Crie o aplicativo (confidencial) com o slug `uoe` e a URI de volta `https://<painel>/v1/panel/aegis/callback`.
-2. Crie as permissões com os nomes do UOE, trocando `.` por `:` (`panel:view`, `users:edit`...). `upload` e `download` ficam em `files`.
-3. Monte os papéis, libere o aplicativo para a organização e dê acesso às pessoas.
-4. Opcional: cadastre o webhook `https://<painel>/v1/aegis/webhook` para fechar sessões na hora.
+2. Na aba Papéis do aplicativo, importe `aegis-papeis-e-permissoes.json` (na raiz do repositório): cria as permissões com os nomes do UOE (`.` vira `:`, `upload` e `download` ficam em `files`) e os papéis `viewer` (só vê), `operator` (vê, opera e audita), `admin` (tudo do painel e das contas) e `superadmin` (tudo).
+3. Libere o aplicativo para a organização e dê acesso às pessoas.
+4. Cadastre o webhook `https://<painel>/v1/aegis/webhook` para fechar sessões na hora (opcional sem `AEGIS_ONLY`).
 
 Depois preencha os `AEGIS_*` do `backend/.env.example` e suba com `AEGIS_ENABLED=true`.
 
-> [!NOTE]
-> A conta do UOE precisa existir com o mesmo e-mail, confirmado no Aegis. Na primeira entrada ela fica ligada ao Aegis.
-> Quem entra pelo Aegis usa as permissões do token, não as da conta. Usuário e senha continuam valendo.
+| Modo | Como se entra |
+|---|---|
+| padrão | usuário e senha |
+| `AEGIS_ENABLED=true` | usuário e senha, ou Aegis. A conta do UOE precisa existir com o mesmo e-mail |
+| e também `AEGIS_ONLY=true` | só Aegis. A conta é criada na primeira entrada, com o e-mail confirmado |
+
+Quem entra pelo Aegis usa as permissões do token, não as da conta.
+
+> [!IMPORTANT]
+> Com `AEGIS_ONLY`, os logins por senha param, inclusive o `POST /v1/users/login`, e o token de API de uma conta serve só para `POST /v1/upload`. Centrais (`uoe_svc_`) e chaves (`uoe_prv_`) não mudam.
+> Antes de ligar, entre uma vez pelo Aegis com o papel `superadmin`. Para voltar atrás, desligue `AEGIS_ONLY`: as contas e senhas continuam no banco.
 
 ### `[versão]`
 

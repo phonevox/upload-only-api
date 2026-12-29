@@ -1,5 +1,5 @@
 import { useMemo, useState, type FormEvent } from 'react'
-import { api, ApiError, errorText, type Role, type ServiceAccount, type User } from '../api'
+import { api, ApiError, errorText, type LoginModes, type Role, type ServiceAccount, type User } from '../api'
 import { useAuth } from '../auth'
 import { useResource } from '../useResource'
 import { Button, Checkbox, Clip, cx, Tip, ConfirmDialog, Dialog, Empty, ErrorState, Field, Input, PageHeader, PullToRefresh, RefreshButton, RowMenu, Select, Skeleton, useToast, type RowAction, SearchInput, usePaged, Status } from '../ui/ui'
@@ -20,8 +20,9 @@ const ROLE_LABEL: Record<Role, string> = { user: 'Usuário', admin: 'Admin', sup
 // nível como [tag], no padrão dos [links] e do [ativo]: só a cor muda. Comum apagado; superadmin destaca.
 const tag = "whitespace-nowrap before:content-['['] after:content-[']']"
 
-/** [nível] colorido (cores em index.css). */
-function Tier({ u }: { u: User }) {
+/** [nível] colorido (cores em index.css). Só Aegis: o nível daqui não vale; mostra de onde a conta é. */
+function Tier({ u, only }: { u: User; only: boolean }) {
+  if (only) return <span className={cx(tag, 'text-muted')} title={u.aegis ? 'Entra pelo Aegis' : 'Conta antiga: só envia backup com o token'}>{u.aegis ? 'aegis' : 'antiga'}</span>
   const level = levelOf(u)
   return <span className={cx(tag, level === 'user' ? 'text-muted' : `tier-${level}`)} title={u.custom ? 'Personalizado' : ROLE_LABEL[u.role]}>{level}</span>
 }
@@ -29,6 +30,8 @@ function Tier({ u }: { u: User }) {
 export function UsersPage() {
   const { user: me } = useAuth()
   const users = useResource<{ data: User[] }>('/v1/users')
+  // só Aegis: contas e permissões se administram lá; aqui não se cria nem se muda acesso
+  const only = useResource<LoginModes>('/v1/panel/aegis').data?.only === true
   const toast = useToast()
   const [q, setQ] = useState('')
   const [editing, setEditing] = useState<User | 'new' | null>(null)
@@ -51,6 +54,7 @@ export function UsersPage() {
   const isRoot = (u: User) => u.username === ROOT
   const canManage = (u: User) =>
     isRoot(u) ? me?.username === ROOT
+      : only && u.aegis ? u.id === me?.id || isSuper // o papel daqui não vale
       : u.role === 'superadmin' ? isSuper
       : u.permissions.every((p) => me?.permissions.includes(p))
 
@@ -129,23 +133,23 @@ export function UsersPage() {
     <PullToRefresh onRefresh={() => users.reload()}>
       <PageHeader
         title="Usuários"
-        description="contas de usuários ou administradores."
+        description={only ? 'quem entrou pelo aegis e as contas antigas que ainda enviam backup.' : 'contas de usuários ou administradores.'}
         actions={
           <>
             <RefreshButton onClick={() => void users.reload()} pending={users.loading} />
-            {can(me, 'users.create') && <Button variant="primary" onClick={() => setEditing('new')}><IconPlus /> Novo usuário</Button>}
+            {!only && can(me, 'users.create') && <Button variant="primary" onClick={() => setEditing('new')}><IconPlus /> Novo usuário</Button>}
           </>
         }
         below={users.data && users.data.data.length > 0 && (
           <div className="flex flex-col gap-2 sm:flex-row">
             <SearchInput aria-label="Buscar usuário" placeholder="Buscar por nome, email ou pasta…" value={q} onValue={setQ} className="sm:max-w-sm" />
-            <Select aria-label="Filtrar por nível" value={level} onChange={(e) => setLevel(e.target.value as Level | '')} className="sm:max-w-48">
+            {!only && <Select aria-label="Filtrar por nível" value={level} onChange={(e) => setLevel(e.target.value as Level | '')} className="sm:max-w-48">
               <option value="">Todos os níveis</option>
               <option value="user">{ROLE_LABEL.user}</option>
               <option value="admin">{ROLE_LABEL.admin}</option>
               <option value="superadmin">{ROLE_LABEL.superadmin}</option>
               <option value="custom">Personalizado</option>
-            </Select>
+            </Select>}
           </div>
         )}
       />
@@ -154,15 +158,15 @@ export function UsersPage() {
         needle || level ? (
           <Empty title="Nenhum usuário com esse filtro" action={<Button onClick={() => { setQ(''); setLevel('') }}>Limpar filtros</Button>} />
         ) : (
-          <Empty title="Nenhum usuário" action={can(me, 'users.create') && <Button variant="primary" onClick={() => setEditing('new')}>Criar usuário</Button>} />
+          <Empty title="Nenhum usuário" action={!only && can(me, 'users.create') && <Button variant="primary" onClick={() => setEditing('new')}>Criar usuário</Button>} />
         )
       ) : (
         <>
           {paged.pager}
-          <SortHeader sort={sort} onSort={sortBy} />
+          <SortHeader sort={sort} onSort={sortBy} only={only} />
           <ul className="[&>li:nth-child(even)]:bg-surface-2 [&>li:nth-child(odd)]:bg-surface">
             {paged.rows.map((u) => (
-              <UserRow key={u.id} user={u} isMe={u.username === me?.username} isCentral={centralNames.has(centralName(u.username))} locked={!canManage(u)} actions={actionsFor(u)} />
+              <UserRow key={u.id} user={u} only={only} isMe={u.username === me?.username} isCentral={centralNames.has(centralName(u.username))} locked={!canManage(u)} actions={actionsFor(u)} />
             ))}
           </ul>
         </>
@@ -172,6 +176,7 @@ export function UsersPage() {
         key={editing === 'new' ? 'new' : editing?.username ?? 'none'}
         target={editing}
         me={me}
+        only={only}
         onClose={() => setEditing(null)}
         onSaved={(msg) => {
           setEditing(null)
@@ -190,7 +195,7 @@ export function UsersPage() {
         <b className="[overflow-wrap:anywhere]">{disabling?.username}</b> deixa de entrar no painel e de enviar backup na hora. Reativar devolve o acesso com o mesmo token.
       </ConfirmDialog>
       <ConfirmDialog open={!!removing} title="Apagar usuário" confirmLabel="Apagar" pending={removePending} onCancel={() => setRemoving(null)} onConfirm={() => void remove()}>
-        Apagar <b className="[overflow-wrap:anywhere]">{removing?.username}</b>? O token dele para de funcionar na hora. Não dá para desfazer.
+        Apagar <b className="[overflow-wrap:anywhere]">{removing?.username}</b>? {only && removing?.aegis ? 'Se ainda tiver acesso no Aegis, a conta volta na próxima entrada.' : 'O token dele para de funcionar na hora. Não dá para desfazer.'}
       </ConfirmDialog>
     </PullToRefresh>
   )
@@ -200,7 +205,7 @@ export function UsersPage() {
 const COLS = 'sm:grid sm:grid-cols-[15rem_8rem_minmax(0,1fr)_6rem] sm:items-center sm:gap-4'
 
 /** Cabeçalho que ordena: clicar na coluna ordena por ela; de novo, inverte. */
-function SortHeader({ sort, onSort }: { sort: { key: UserSortKey; dir: SortDir }; onSort: (k: UserSortKey) => void }) {
+function SortHeader({ sort, onSort, only }: { sort: { key: UserSortKey; dir: SortDir }; onSort: (k: UserSortKey) => void; only: boolean }) {
   const col = (key: UserSortKey, label: string) => {
     const on = sort.key === key
     return (
@@ -219,7 +224,7 @@ function SortHeader({ sort, onSort }: { sort: { key: UserSortKey; dir: SortDir }
     <div className="hidden pr-12 pb-1 text-xs sm:block">
       <div className={cx(COLS, 'px-4 [&>*:first-child]:ml-3')}>
         {col('name', 'nome')}
-        {col('level', 'nível')}
+        {only ? <span className="px-1 text-muted">origem</span> : col('level', 'nível')}
         {col('path', 'pasta')}
         {col('status', 'status')}
       </div>
@@ -228,7 +233,7 @@ function SortHeader({ sort, onSort }: { sort: { key: UserSortKey; dir: SortDir }
 }
 
 // A linha não é clicável: as ações ficam só nos três pontinhos.
-function UserRow({ user: u, isMe, isCentral, locked, actions }: { user: User; isMe: boolean; isCentral: boolean; locked: boolean; actions: RowAction[] }) {
+function UserRow({ user: u, only, isMe, isCentral, locked, actions }: { user: User; only: boolean; isMe: boolean; isCentral: boolean; locked: boolean; actions: RowAction[] }) {
   // clicar no status = mesma ação (e mesmas travas) do Desativar/Reativar do menu
   const toggle = actions.find((x) => x.label === (u.disabledAt ? 'Reativar' : 'Desativar'))
   return (
@@ -244,7 +249,7 @@ function UserRow({ user: u, isMe, isCentral, locked, actions }: { user: User; is
           </span>
           <Clip text={u.username} className={cx('font-bold', u.disabledAt && 'line-through')} />
         </span>
-        <span className="flex items-center gap-1.5 text-sm"><Tier u={u} />{isCentral && <span className={cx(tag, 'text-muted')}>central</span>}</span>
+        <span className="flex items-center gap-1.5 text-sm"><Tier u={u} only={only} />{isCentral && <span className={cx(tag, 'text-muted')}>central</span>}</span>
         {/* pasta e email na mesma linha: todas as linhas ficam com a mesma altura */}
         <span className="flex min-w-0 items-center gap-x-4 text-sm text-muted">
           {u.root_path && <span className="flex min-w-0 items-center gap-1.5"><IconFolder className="size-3.5 shrink-0" aria-label="Pasta raiz" /><Clip copy text={u.root_path} className="font-mono text-xs" /></span>}
@@ -266,7 +271,7 @@ const choiceOf = (u: User | null, perms: Permission[]): Choice => (u?.role === '
 /** Bases que alguma marcada depende: ficam travadas enquanto a dependente estiver marcada. */
 const lockedBases = (perms: Permission[]) => new Set(perms.map((p) => DEPENDS_ON[p]).filter(Boolean) as Permission[])
 
-function UserDialog({ target, me, onClose, onSaved }: { target: User | 'new' | null; me: User | null; onClose: () => void; onSaved: (msg: string) => void }) {
+function UserDialog({ target, me, only, onClose, onSaved }: { target: User | 'new' | null; me: User | null; only: boolean; onClose: () => void; onSaved: (msg: string) => void }) {
   const isNew = target === 'new'
   const u = isNew ? null : target
   const isSuper = me?.role === 'superadmin'
@@ -309,12 +314,12 @@ function UserDialog({ target, me, onClose, onSaved }: { target: User | 'new' | n
     const body: Record<string, unknown> = {}
     if (isNew) body.username = val('username')
     if (val('password')) body.password = String(f.get('password'))
-    if (!isSelf) {
+    if (!isSelf && !only) {
       // personalizado guarda o papel de origem (ou "user") e a lista; atalho manda o papel e a lista dele
       body.role = choice === 'custom' ? (u && u.role !== 'superadmin' ? u.role : 'user') : choice
       if (choice !== 'superadmin') body.permissions = perms
     }
-    if (val('email') || !isNew) body.email = val('email')
+    if (!only && (val('email') || !isNew)) body.email = val('email')
     if (val('root_path') || !isNew) body.root_path = val('root_path')
     // edição: campos vazios que já estavam vazios não vão; a API não aceita string vazia
     for (const k of ['email', 'root_path']) if (!body[k]) delete body[k]
@@ -355,12 +360,12 @@ function UserDialog({ target, me, onClose, onSaved }: { target: User | 'new' | n
             {(x) => <Input id={x.id} aria-describedby={x.describedBy} aria-invalid={x.invalid} name="username" required pattern="[a-zA-Z0-9_\-]+" autoCapitalize="none" spellCheck={false} autoComplete="off" />}
           </Field>
         )}
-        <Field label={isNew ? 'Senha' : 'Nova senha'} error={errors.password} help={isNew ? 'Pelo menos 6 caracteres.' : 'Pelo menos 6 caracteres. Deixe vazio para manter a atual.'}>
+        {!only && <><Field label={isNew ? 'Senha' : 'Nova senha'} error={errors.password} help={isNew ? 'Pelo menos 6 caracteres.' : 'Pelo menos 6 caracteres. Deixe vazio para manter a atual.'}>
           {(x) => <Input id={x.id} aria-describedby={x.describedBy} aria-invalid={x.invalid} name="password" type="password" minLength={6} required={isNew} autoComplete="new-password" />}
         </Field>
         <Field label="Email (opcional)" error={errors.email}>
           {(x) => <Input id={x.id} aria-describedby={x.describedBy} aria-invalid={x.invalid} name="email" type="email" defaultValue={u?.email ?? ''} autoComplete="off" />}
-        </Field>
+        </Field></>}
         <Field label="Pasta raiz no Drive (opcional)" error={errors.root_path} help="Os uploads dessa conta ficam dentro dessa pasta.">
           {(x) => <Input id={x.id} aria-describedby={x.describedBy} aria-invalid={x.invalid} name="root_path" defaultValue={u?.root_path ?? ''} placeholder="ex.: clientes/acme" className="font-mono" spellCheck={false} autoComplete="off" />}
         </Field>
@@ -368,7 +373,7 @@ function UserDialog({ target, me, onClose, onSaved }: { target: User | 'new' | n
         <Field label="Nota (opcional)" error={errors.description}>
           {(x) => <Input id={x.id} aria-describedby={x.describedBy} aria-invalid={x.invalid} name="description" defaultValue={u?.description ?? ''} maxLength={500} placeholder="ex.: central da matriz, contato João" autoComplete="off" />}
         </Field>
-        <Field
+        {!only && <><Field
           label="Permissões"
           error={errors.role ?? errors.permissions}
           help="O atalho marca as caixas de um jeito pronto; mexer numa caixa vira personalizado."
@@ -402,7 +407,7 @@ function UserDialog({ target, me, onClose, onSaved }: { target: User | 'new' | n
               })}
             </fieldset>
           ))}
-        </div>
+        </div></>}
       </form>
     </Dialog>
   )

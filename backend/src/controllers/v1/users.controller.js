@@ -4,17 +4,23 @@ import { tokenify, verifyToken } from "../../utils/jwt/index.js";
 import { prisma } from "../../prisma/client.js";
 import { publishEvent } from "../../utils/events/index.js";
 import { auditReq, diff } from "../../services/v1/audit/request.js";
+import { aegisOnly } from "../../services/v1/aegis/index.js";
 import { Prisma } from "../../generated/prisma/index.js";
 import { PRESETS, canManage, effectivePermissions, exceedsOwn, isCustom, storedPermissions } from "../../services/v1/permissions/index.js";
 
 const NO_GRANT = { error: "Você não pode conceder permissões que não tem." };
 const NO_TARGET = { error: "Essa conta tem permissões que você não tem; só um superadmin mexe nela." };
 const NO_SELF = { error: "Você não muda as próprias permissões nem o próprio papel." };
+const BY_AEGIS = { error: "As contas e permissões são administradas no Aegis." };
 const sameSet = (a, b) => a.length === b.length && a.every((x) => b.includes(x));
+/** canManage; só Aegis: a conta não guarda o poder real da pessoa, então só superadmin mexe na dos outros. */
+const manages = (actor, target) => aegisOnly() && target.aegisSub
+    ? target.id === actor.id || actor.role === 'superadmin'
+    : canManage(actor, target);
 /** null no banco (Json?) precisa do marcador do Prisma. */
 const toDb = (stored) => (stored === null ? Prisma.DbNull : stored);
 /** Pessoa como a API mostra: permissões efetivas e se foge do preset; nunca a lista crua. */
-const withAccess = ({ permissions, ...u }) => ({ ...u, permissions: effectivePermissions({ ...u, permissions }), custom: isCustom({ ...u, permissions }) });
+const withAccess = ({ permissions, aegisSub, ...u }) => ({ ...u, aegis: !!aegisSub, permissions: effectivePermissions({ ...u, permissions }), custom: isCustom({ ...u, permissions }) });
 
 // A conta root (criada pelo seed) é a chave de recuperação: ninguém apaga, ninguém tira o papel, só ela se edita.
 const ROOT_USERNAME = "root";
@@ -28,6 +34,7 @@ const forbidsSuperadmin = (actor, ...roles) => actor.role !== 'superadmin' && ro
 const SUPERADMIN_ONLY = { error: "Only a superadmin can manage superadmin users." };
 
 export async function registerUser(req, res) {
+    if (aegisOnly()) return res.status(403).send(BY_AEGIS);
     let validatedData;
 
     try {
@@ -102,6 +109,7 @@ export async function registerUser(req, res) {
 
 
 export async function loginUser(req, res) {
+    if (aegisOnly()) return res.status(403).send({ error: "O login por usuário e senha está desligado. Centrais usam o token da central." });
     let validatedData;
 
     try {
@@ -158,6 +166,9 @@ export async function updateUser(req, res) {
 
     const { username, password, email, role, root_path, permissions, description } = validatedData;
 
+    // só Aegis: aqui só mudam a pasta e a nota
+    if (aegisOnly() && [password, email, role, permissions].some((v) => v !== undefined)) return res.status(403).send(BY_AEGIS);
+
     if (username !== req.params.username) {
         return res.status(400).send({ error: "Username cannot be changed." });
     }
@@ -174,7 +185,7 @@ export async function updateUser(req, res) {
         auditReq(req, 'user.update', { target: username, ok: false, details: { reason: 'forbidden_superadmin' } });
         return res.status(403).send(SUPERADMIN_ONLY);
     }
-    if (!canManage(req.user, existingUser)) {
+    if (!manages(req.user, existingUser)) {
         auditReq(req, 'user.update', { target: username, ok: false, details: { reason: 'forbidden_target' } });
         return res.status(403).send(NO_TARGET);
     }
@@ -253,7 +264,7 @@ export async function deleteUser(req, res) {
         auditReq(req, 'user.delete', { target: username, ok: false, details: { reason: 'self_delete' } });
         return res.status(403).send(SELF_DELETE);
     }
-    if (!canManage(req.user, user)) {
+    if (!manages(req.user, user)) {
         auditReq(req, 'user.delete', { target: username, ok: false, details: { reason: 'forbidden_target' } });
         return res.status(403).send(user.role === 'superadmin' ? SUPERADMIN_ONLY : NO_TARGET);
     }
@@ -287,7 +298,7 @@ async function setDisabled(req, res, disabled) {
         auditReq(req, action, { target: username, ok: false, details: { reason: 'self' } });
         return res.status(403).send(SELF_DISABLE);
     }
-    if (!canManage(req.user, user) || forbidsSuperadmin(req.user, user.role)) {
+    if (!manages(req.user, user) || forbidsSuperadmin(req.user, user.role)) {
         auditReq(req, action, { target: username, ok: false, details: { reason: 'forbidden_target' } });
         return res.status(403).send(user.role === 'superadmin' ? SUPERADMIN_ONLY : NO_TARGET);
     }
@@ -312,6 +323,7 @@ export async function listUsers(req, res) {
             permissions: true,
             description: true,
             disabledAt: true,
+            aegisSub: true,
         }
     });
     return res.status(200).send({ data: users.map(withAccess) });

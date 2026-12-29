@@ -47,6 +47,12 @@ export function effectivePermissions(user) {
   return [...(PRESETS[user?.role] ?? [])];
 }
 
+/** O papel que uma lista de permissões vale (quem entra pelo Aegis: o papel da conta não conta). */
+export function roleFor(list) {
+  if (sameSet(list, PERMISSIONS)) return 'superadmin';
+  return sameSet(list, PRESETS.admin) ? 'admin' : 'user';
+}
+
 /** Foge do preset do papel? */
 export function isCustom(user) {
   if (user?.role === 'superadmin' || !Array.isArray(user?.permissions)) return false;

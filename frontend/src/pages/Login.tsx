@@ -1,18 +1,18 @@
-import { useEffect, useState, type FormEvent } from 'react'
+import { useState, type FormEvent } from 'react'
 import { useAuth } from '../auth'
-import { api, ApiError, errorText } from '../api'
-import { Button, Field, Input } from '../ui/ui'
+import { ApiError, errorText, type LoginModes } from '../api'
+import { useResource } from '../useResource'
+import { Button, ErrorState, Field, Input, Skeleton } from '../ui/ui'
 
 export function LoginPage() {
   const { login, aegisError } = useAuth()
   const [pending, setPending] = useState(false)
   const [error, setError] = useState<string | null>(aegisError)
-  // o botão do Aegis só aparece com AEGIS_ENABLED no servidor
-  const [aegis, setAegis] = useState(false)
+  // o servidor diz como se entra: AEGIS_ENABLED mostra o botão, AEGIS_ONLY tira o usuário e senha
+  const modes = useResource<LoginModes>('/v1/panel/aegis')
+  const aegis = modes.data?.enabled === true
+  const only = modes.data?.only === true
   const [leaving, setLeaving] = useState(false)
-  useEffect(() => {
-    api<{ enabled: boolean }>('/v1/panel/aegis').then((r) => setAegis(r.enabled === true), () => setAegis(false))
-  }, [])
 
   async function submit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault()
@@ -36,24 +36,26 @@ export function LoginPage() {
           <h1 className="border-b border-line pb-2 text-[34px] leading-none font-bold">uoe<span className="text-link">/</span>painel</h1>
           <p className="mt-2 text-xs text-muted">backups das centrais, guardados no drive e rotacionados</p>
         </div>
+        {error && <p role="alert" className="text-center text-sm text-danger">{error}</p>}
+        {modes.loading && <Skeleton rows={2} />}
+        {!!modes.error && <ErrorState error={modes.error} onRetry={() => void modes.reload()} />}
         {aegis && (
           <>
             <Button variant="primary" pending={leaving} onClick={() => (setLeaving(true), window.location.assign('/v1/panel/aegis/start'))}>
               [entrar com aegis]
             </Button>
-            <p className="text-center text-xs text-muted">ou com usuário e senha</p>
+            {!only && <p className="text-center text-xs text-muted">ou com usuário e senha</p>}
           </>
         )}
-        <form onSubmit={submit} className="flex flex-col gap-4">
+        {modes.data && !only && <form onSubmit={submit} className="flex flex-col gap-4">
           <Field label="Usuário">
             {({ id }) => <Input id={id} name="username" autoComplete="username" autoCapitalize="none" spellCheck={false} required autoFocus />}
           </Field>
           <Field label="Senha">
             {({ id }) => <Input id={id} name="password" type="password" autoComplete="current-password" required />}
           </Field>
-          {error && <p role="alert" className="text-sm text-danger">{error}</p>}
           <Button type="submit" variant={aegis ? 'secondary' : 'primary'} pending={pending}>[entrar]</Button>
-        </form>
+        </form>}
       </div>
     </main>
   )

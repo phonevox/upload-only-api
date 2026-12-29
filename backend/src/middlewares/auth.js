@@ -3,24 +3,34 @@ import { logging } from '../utils/logging/index.js'
 import { verifyToken } from '../utils/jwt/index.js'
 import { hashServiceToken, isProvisioningToken, isServiceToken, SERVICE_TOKEN_PREFIX } from '../services/v1/service-accounts/token.js'
 import { audit } from '../services/v1/audit/index.js'
-import { effectivePermissions } from '../services/v1/permissions/index.js'
+import { effectivePermissions, roleFor } from '../services/v1/permissions/index.js'
+import { aegisOnly } from '../services/v1/aegis/index.js'
 import { isSessionToken, resolveSession } from '../services/v1/sessions/index.js'
 
 /**
  * Pessoa como as rotas a veem. Permissões lidas do banco a cada requisição: mudança vale na hora.
- * `fromAegis`: a sessão entrou pelo Aegis e vale com as permissões do token (o Aegis decide).
+ * `fromAegis`: a sessão entrou pelo Aegis e vale com as permissões do token (o Aegis decide), papel incluído.
  */
 const personOf = (user, fromAegis = null) => ({
     kind: 'user',
     id: user.id,
     username: user.username,
-    role: user.role,
+    role: fromAegis ? roleFor(fromAegis) : user.role,
     email: user.email,
     root_path: user.root_path,
     permissions: fromAegis ?? effectivePermissions(user),
     via: fromAegis ? 'aegis' : 'password',
-    storedPermissions: user.permissions ?? null,
+    storedPermissions: fromAegis ?? user.permissions ?? null,
 })
+
+/** A pessoa dona de um token de API (JWT, não expira). Lança se o token não vale. */
+async function personByToken(token) {
+    verifyToken(token)
+    const user = await prisma.user.findUnique({ where: { token } })
+    if (!user) throw new Error('User not found in database')
+    if (user.disabledAt) throw new Error('User is disabled')
+    return personOf(user)
+}
 
 export async function requireAuth(req, reply) {
     const logger = logging.getLogger(`${req?.logger?.name}.requireAuth`)
@@ -37,7 +47,8 @@ export async function requireAuth(req, reply) {
     if (isSessionToken(token)) {
         const s = await resolveSession(token)
         const found = s.status === 'ok' ? await prisma.user.findUnique({ where: { id: s.userId } }) : null
-        const user = found?.disabledAt ? null : found // desativada: a sessão não vale mais
+        // desativada: a sessão não vale mais; só Aegis: a sessão aberta com senha também não
+        const user = found?.disabledAt || (aegisOnly() && !s.permissions) ? null : found
         if (!user) {
             if (s.status === 'expired') {
                 const who = await prisma.user.findUnique({ where: { id: s.userId } }).catch(() => null)
@@ -50,21 +61,9 @@ export async function requireAuth(req, reply) {
     }
 
     try {
-        // Valida o token (pode lançar erro)
-        verifyToken(token)
-
-        // Busca o usuário no banco
-        const user = await prisma.user.findUnique({ where: { token } })
-        if (!user) {
-            throw new Error('User not found in database')
-        }
-        if (user.disabledAt) {
-            throw new Error('User is disabled')
-        }
-        // logger.warn(`User authenticated: ${user.username}`)
-
-        req.user = personOf(user)
-
+        // só Aegis: o token de API não abre o painel (o de uma conta antiga ainda envia backup: requireUploader)
+        if (aegisOnly()) throw new Error('API token refused (AEGIS_ONLY)')
+        req.user = await personByToken(token)
     } catch (err) {
         logger.warn(`Authentication failed: ${err?.message || err}`)
         return reply.code(401).send({ message: 'Invalid token' })
@@ -79,7 +78,10 @@ export async function requireUploader(req, reply) {
     const authHeader = req.headers['authorization']
     const bearer = authHeader?.startsWith('Bearer ') ? authHeader.slice(7) : null
     if (!bearer?.startsWith(SERVICE_TOKEN_PREFIX)) {
-        await requireAuth(req, reply)
+        // só Aegis: centrais antigas ainda enviam com o token de uma conta, e ele só serve para isso
+        const legacy = aegisOnly() && bearer && !isSessionToken(bearer) ? await personByToken(bearer).catch(() => null) : null
+        if (legacy) req.user = legacy
+        else await requireAuth(req, reply)
         // login de pessoa recusado: o caso típico é central antiga com token invalidado por um login novo
         if (!req.user) {
             audit({ actorType: 'user', actor: null, action: 'upload', ok: false, ip: req.ip ?? null,
