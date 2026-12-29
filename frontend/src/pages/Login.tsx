@@ -54,7 +54,7 @@ export function LoginPage() {
           <Field label="Senha">
             {({ id }) => <Input id={id} name="password" type="password" autoComplete="current-password" required />}
           </Field>
-          <Button type="submit" variant={aegis ? 'secondary' : 'primary'} pending={pending}>[entrar]</Button>
+          <Button type="submit" variant={aegis ? 'secondary' : 'primary'} pending={pending}>{aegis ? 'entrar' : '[entrar]'}</Button>
         </form>}
       </div>
     </main>

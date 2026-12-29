@@ -11,6 +11,8 @@ export const AEGIS_ERRORS: Record<string, string> = {
   email_in_use: 'Outra conta do UOE já usa este e-mail. Fale com um administrador.',
   state: 'A entrada pelo Aegis expirou. Tente de novo.',
   denied: 'A entrada pelo Aegis foi cancelada.',
+  token: 'O Aegis recusou o UOE. Um administrador precisa conferir as credenciais do aplicativo.',
+  issuer: 'A resposta veio de outro Aegis. Um administrador precisa conferir o AEGIS_ISSUER.',
 }
 const SESSION = /^uoe_ses_[A-Za-z0-9_-]{43}$/
 
@@ -47,6 +49,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [checking, setChecking] = useState(!!getToken())
 
   const toast = useToast()
+  useEffect(() => {
+    if (aegisError) toast(aegisError, 'danger')
+  }, [aegisError, toast])
   const clear = useCallback(() => {
     setToken(null)
     setUser(null)
