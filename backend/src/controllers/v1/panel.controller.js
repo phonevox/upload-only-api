@@ -2,6 +2,7 @@ import { loginUserSchema } from "../../schemas/v1/user.schema.js";
 import { comparePassword } from "../../utils/bcrypt/index.js";
 import { prisma } from "../../prisma/client.js";
 import { auditReq } from "../../services/v1/audit/request.js";
+import { aegisOnly } from "../../services/v1/aegis/index.js";
 import { createSession, endSession } from "../../services/v1/sessions/index.js";
 
 /**
@@ -9,6 +10,7 @@ import { createSession, endSession } from "../../services/v1/sessions/index.js";
  * então entrar no painel nunca derruba uma central que usa a mesma conta.
  */
 export async function panelLogin(req, res) {
+    if (aegisOnly()) return res.status(403).send({ error: "Entre pelo Aegis." });
     const parsed = loginUserSchema.safeParse(req.body ?? {});
     if (!parsed.success) return res.status(400).send({ error: parsed.error.format() });
     const { username, password } = parsed.data;
