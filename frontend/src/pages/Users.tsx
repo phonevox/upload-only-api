@@ -4,6 +4,7 @@ import { useAuth } from '../auth'
 import { useResource } from '../useResource'
 import { Button, Checkbox, Clip, cx, Tip, ConfirmDialog, Dialog, Empty, ErrorState, Field, Input, PageHeader, PullToRefresh, RefreshButton, RowMenu, Select, Skeleton, useToast, type RowAction, SearchInput, usePaged, Status } from '../ui/ui'
 import { can, choicesFor, defaultPermissions, DEPENDS_ON, PERMISSION_GROUPS, PERMISSIONS, PRESETS, presetOf, withDependencies, type Permission } from '../permissions'
+import { Illusionary } from '../ui/Illusionary'
 import { IconFolder, IconMail, IconPlus } from '../ui/icons'
 import { nextSort, type Sort } from '../sorting'
 import { levelOf, sortUsers, type Level, type SortDir, type UserSortKey } from '../userSort'
@@ -22,7 +23,9 @@ const tag = "whitespace-nowrap before:content-['['] after:content-[']']"
 
 /** [nível] colorido (cores em index.css). Só Aegis: o nível daqui não vale; mostra de onde a conta é. */
 function Tier({ u, only }: { u: User; only: boolean }) {
-  if (only) return <span className={cx(tag, 'text-muted')} title={u.aegis ? 'Entra pelo Aegis' : 'Conta antiga: só envia backup com o token'}>{u.aegis ? 'aegis' : 'antiga'}</span>
+  if (only) return u.aegis
+    ? <span title="Entra pelo Aegis"><Illusionary text="aegis" className={cx(tag, 'tier-aegis')} /></span>
+    : <span className={cx(tag, 'text-muted')} title="Conta antiga: só envia backup com o token">antiga</span>
   const level = levelOf(u)
   return <span className={cx(tag, level === 'user' ? 'text-muted' : `tier-${level}`)} title={u.custom ? 'Personalizado' : ROLE_LABEL[u.role]}>{level}</span>
 }

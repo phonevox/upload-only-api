@@ -21,3 +21,9 @@ export const IconChevronLeft = base(<path d="m15 18-6-6 6-6" />)
 export const IconMail = base(<><rect x="2" y="4" width="20" height="16" rx="2" /><path d="m22 7-10 6L2 7" /></>)
 export const IconFolder = base(<path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z" />)
 export const IconShield = base(<path d="M12 3 4 6v6c0 5 3.5 8 8 9 4.5-1 8-4 8-9V6z" />)
+/** Escudo do Aegis (o favicon dele), numa cor só para acompanhar o tema; o triângulo é vazado. */
+export const IconAegis = (p: SVGProps<SVGSVGElement>) => (
+  <svg viewBox="8 4 32 40" width="13" height="16" fill="currentColor" fillRule="evenodd" aria-hidden="true" {...p}>
+    <path d="M24 4 40 10v12c0 10-7 18-16 22C15 40 8 32 8 22V10ZM24 11 34 32H14Z" />
+  </svg>
+)
