@@ -13,6 +13,10 @@ const NO_TARGET = { error: "Essa conta tem permissões que você não tem; só u
 const NO_SELF = { error: "Você não muda as próprias permissões nem o próprio papel." };
 const BY_AEGIS = { error: "As contas e permissões são administradas no Aegis." };
 const sameSet = (a, b) => a.length === b.length && a.every((x) => b.includes(x));
+/** canManage; só Aegis: a conta não guarda o poder real da pessoa, então só superadmin mexe na dos outros. */
+const manages = (actor, target) => aegisOnly() && target.aegisSub
+    ? target.id === actor.id || actor.role === 'superadmin'
+    : canManage(actor, target);
 /** null no banco (Json?) precisa do marcador do Prisma. */
 const toDb = (stored) => (stored === null ? Prisma.DbNull : stored);
 /** Pessoa como a API mostra: permissões efetivas e se foge do preset; nunca a lista crua. */
@@ -181,7 +185,7 @@ export async function updateUser(req, res) {
         auditReq(req, 'user.update', { target: username, ok: false, details: { reason: 'forbidden_superadmin' } });
         return res.status(403).send(SUPERADMIN_ONLY);
     }
-    if (!canManage(req.user, existingUser)) {
+    if (!manages(req.user, existingUser)) {
         auditReq(req, 'user.update', { target: username, ok: false, details: { reason: 'forbidden_target' } });
         return res.status(403).send(NO_TARGET);
     }
@@ -260,7 +264,7 @@ export async function deleteUser(req, res) {
         auditReq(req, 'user.delete', { target: username, ok: false, details: { reason: 'self_delete' } });
         return res.status(403).send(SELF_DELETE);
     }
-    if (!canManage(req.user, user)) {
+    if (!manages(req.user, user)) {
         auditReq(req, 'user.delete', { target: username, ok: false, details: { reason: 'forbidden_target' } });
         return res.status(403).send(user.role === 'superadmin' ? SUPERADMIN_ONLY : NO_TARGET);
     }
@@ -294,7 +298,7 @@ async function setDisabled(req, res, disabled) {
         auditReq(req, action, { target: username, ok: false, details: { reason: 'self' } });
         return res.status(403).send(SELF_DISABLE);
     }
-    if (!canManage(req.user, user) || forbidsSuperadmin(req.user, user.role)) {
+    if (!manages(req.user, user) || forbidsSuperadmin(req.user, user.role)) {
         auditReq(req, action, { target: username, ok: false, details: { reason: 'forbidden_target' } });
         return res.status(403).send(user.role === 'superadmin' ? SUPERADMIN_ONLY : NO_TARGET);
     }

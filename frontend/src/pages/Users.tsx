@@ -54,6 +54,7 @@ export function UsersPage() {
   const isRoot = (u: User) => u.username === ROOT
   const canManage = (u: User) =>
     isRoot(u) ? me?.username === ROOT
+      : only && u.aegis ? u.id === me?.id || isSuper // o papel daqui não vale
       : u.role === 'superadmin' ? isSuper
       : u.permissions.every((p) => me?.permissions.includes(p))
 

@@ -257,6 +257,23 @@ describe("só Aegis (AEGIS_ONLY)", () => {
       expect((await app.inject({ method: "PATCH", url: "/v1/users/central-velha", headers, payload })).statusCode).toBe(403);
     expect((await app.inject({ method: "PATCH", url: "/v1/users/central-velha", headers, payload: { description: "matriz" } })).statusCode).toBe(200);
   });
+
+  it("só superadmin mexe na conta de outra pessoa do Aegis", async () => {
+    only();
+    db.users.push({ id: 2, username: "chefe", role: "user", permissions: [], email: "chefe@example.com", aegisSub: "sub-chefe", disabledAt: null, root_path: null, token: "t2", password: "!" });
+    jwtUser({ username: "central-velha", role: "user" });
+    next.permissions = ["uoe:files:upload", "uoe:panel:view", "uoe:users:edit", "uoe:users:delete"];
+    let headers = auth((await signIn()).hash.get("aegis_session"));
+    const call = async (method, url, payload) => (await app.inject({ method, url, headers, payload })).statusCode;
+    expect(await call("POST", "/v1/users/chefe/disable")).toBe(403);
+    expect(await call("DELETE", "/v1/users/chefe")).toBe(403);
+    expect(await call("PATCH", "/v1/users/chefe", { root_path: "x" })).toBe(403);
+    expect(await call("PATCH", "/v1/users/ana", { description: "eu" })).toBe(200);
+    expect(await call("POST", "/v1/users/central-velha/disable")).toBe(200);
+    next.permissions = ALL;
+    headers = auth((await signIn()).hash.get("aegis_session"));
+    expect(await call("POST", "/v1/users/chefe/disable")).toBe(200);
+  });
 });
 
 it("o papel vem do token: superadmin no UOE com token limitado não mexe em superadmin", async () => {

@@ -33,7 +33,7 @@ Painel e API em `http://localhost:8080`. O nginx do painel repassa `/v1` para a 
 Login do painel pelo Aegis, desligado por padrão. Para ligar, no Aegis:
 
 1. Crie o aplicativo (confidencial) com o slug `uoe` e a URI de volta `https://<painel>/v1/panel/aegis/callback`.
-2. Na aba Matriz do aplicativo, importe `aegis-papeis-e-permissoes.json` (na raiz do repositório): cria as permissões com os nomes do UOE (`.` vira `:`, `upload` e `download` ficam em `files`) e os papéis `user`, `admin` e `superadmin`.
+2. Na aba Matriz do aplicativo, importe `aegis-papeis-e-permissoes.json` (na raiz do repositório): cria as permissões com os nomes do UOE (`.` vira `:`, `upload` e `download` ficam em `files`) e os papéis `viewer` (só vê), `operator` (vê, opera e audita), `admin` (tudo do painel e das contas) e `superadmin` (tudo).
 3. Libere o aplicativo para a organização e dê acesso às pessoas.
 4. Cadastre o webhook `https://<painel>/v1/aegis/webhook` para fechar sessões na hora (opcional sem `AEGIS_ONLY`).
 

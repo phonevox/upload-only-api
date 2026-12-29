@@ -30,6 +30,15 @@
       ]
     },
     {
+      "name": "operator",
+      "delegable": false,
+      "permissions": [
+        "panel:audit",
+        "panel:operate",
+        "panel:view"
+      ]
+    },
+    {
       "name": "superadmin",
       "delegable": false,
       "permissions": [
@@ -46,10 +55,10 @@
       ]
     },
     {
-      "name": "user",
+      "name": "viewer",
       "delegable": false,
       "permissions": [
-        "files:upload"
+        "panel:view"
       ]
     }
   ]
