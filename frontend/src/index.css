@@ -80,3 +80,6 @@ dialog::backdrop { background: rgb(0 0 0 / 0.55); }
 .tier-superadmin { color: light-dark(#b4231a, #ff6b5e); font-weight: 700; }
 .tier-admin { color: light-dark(#8a5a00, #e0a34a); }
 .tier-custom { color: light-dark(#0e7490, #5ed3e6); }
+/* conta do Aegis: o azul da marca (mais claro no escuro, para dar leitura) e a letra acesa em ciano (ui/Illusionary.tsx) */
+.tier-aegis { color: light-dark(#1e3a8a, #7398ff); font-weight: 700; }
+.tier-aegis .lit { color: light-dark(#06b6d4, #22d3ee); }
