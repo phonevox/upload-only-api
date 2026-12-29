@@ -2,6 +2,7 @@ import { useState, type FormEvent } from 'react'
 import { useAuth } from '../auth'
 import { ApiError, errorText, type LoginModes } from '../api'
 import { useResource } from '../useResource'
+import { IconAegis } from '../ui/icons'
 import { Button, ErrorState, Field, Input, Skeleton } from '../ui/ui'
 
 export function LoginPage() {
@@ -39,14 +40,6 @@ export function LoginPage() {
         {error && <p role="alert" className="text-center text-sm text-danger">{error}</p>}
         {modes.loading && <Skeleton rows={2} />}
         {!!modes.error && <ErrorState error={modes.error} onRetry={() => void modes.reload()} />}
-        {aegis && (
-          <>
-            <Button variant="primary" pending={leaving} onClick={() => (setLeaving(true), window.location.assign('/v1/panel/aegis/start'))}>
-              [entrar com aegis]
-            </Button>
-            {!only && <p className="text-center text-xs text-muted">ou com usuário e senha</p>}
-          </>
-        )}
         {modes.data && !only && <form onSubmit={submit} className="flex flex-col gap-4">
           <Field label="Usuário">
             {({ id }) => <Input id={id} name="username" autoComplete="username" autoCapitalize="none" spellCheck={false} required autoFocus />}
@@ -54,8 +47,18 @@ export function LoginPage() {
           <Field label="Senha">
             {({ id }) => <Input id={id} name="password" type="password" autoComplete="current-password" required />}
           </Field>
-          <Button type="submit" variant={aegis ? 'secondary' : 'primary'} pending={pending}>{aegis ? 'entrar' : '[entrar]'}</Button>
+          <Button type="submit" variant="primary" pending={pending}>[entrar]</Button>
         </form>}
+        {/* com os dois, o principal é o usuário e senha; sozinho, o Aegis é o principal */}
+        {aegis && (
+          <>
+            {!only && <p className="text-center text-xs text-muted">ou</p>}
+            <Button variant={only ? 'primary' : 'secondary'} pending={leaving} onClick={() => (setLeaving(true), window.location.assign('/v1/panel/aegis/start'))}>
+              <IconAegis />
+              entrar com aegis
+            </Button>
+          </>
+        )}
       </div>
     </main>
   )
